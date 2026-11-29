@@ -153,8 +153,14 @@ def create_app(test_config=None, testing=False):
         click.echo(f"Auto-Charting Completed: Generated {res['count']} reservation chart(s).")
 
     with app.app_context():
-        # Ensure all configured tables exist on connected MySQL/PostgreSQL database
+        # Ensure Alembic migrations and any new tables are applied on connected MySQL/PostgreSQL
         if os.environ.get('SKIP_CREATE_ALL', '0') != '1':
+            if not app.config.get('TESTING') and os.environ.get('AUTO_MIGRATE', '1') == '1':
+                try:
+                    from flask_migrate import upgrade as alembic_upgrade
+                    alembic_upgrade()
+                except Exception:
+                    pass
             db.create_all()
         # Safe idempotent startup initialization:
         # Only seeds if database is completely uninitialized and not in test mode

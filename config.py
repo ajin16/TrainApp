@@ -17,16 +17,24 @@ class Config:
     SESSION_COOKIE_SAMESITE = 'Lax'
     SESSION_COOKIE_SECURE = os.getenv('SESSION_COOKIE_SECURE', 'False').lower() in ('true', '1')
 
-    # MySQL connection parameters (loaded strictly from environment variables)
-    MYSQL_HOST = os.getenv('MYSQL_HOST')
-    MYSQL_USER = os.getenv('MYSQL_USER')
-    MYSQL_PORT = os.getenv('MYSQL_PORT', '3306')
-    MYSQL_PASSWORD = os.getenv('MYSQL_PASSWORD')
-    MYSQL_DATABASE = os.getenv('MYSQL_DATABASE')
+    # MySQL connection parameters (loaded from environment variables with common platform aliases)
+    MYSQL_HOST = os.getenv('MYSQL_HOST') or os.getenv('MYSQLHOST') or os.getenv('DB_HOST')
+    MYSQL_USER = os.getenv('MYSQL_USER') or os.getenv('MYSQLUSER') or os.getenv('DB_USER')
+    MYSQL_PORT = os.getenv('MYSQL_PORT') or os.getenv('MYSQLPORT') or os.getenv('DB_PORT') or '3306'
+    MYSQL_PASSWORD = os.getenv('MYSQL_PASSWORD') or os.getenv('MYSQLPASSWORD') or os.getenv('DB_PASSWORD')
+    MYSQL_DATABASE = (
+        os.getenv('MYSQL_DATABASE') or os.getenv('MYSQLDATABASE') or
+        os.getenv('DB_NAME') or os.getenv('MYSQL_DB')
+    )
     MYSQL_SSL_DISABLED = os.getenv('MYSQL_SSL_DISABLED', 'False').lower() in ('true', '1')
 
     # Resolve database URL
-    _db_url = os.getenv('DATABASE_URL')
+    _db_url = (
+        os.getenv('DATABASE_URL') or
+        os.getenv('DATABASE_URI') or
+        os.getenv('MYSQL_URL') or
+        os.getenv('SQLALCHEMY_DATABASE_URI')
+    )
 
     if not _db_url:
         if MYSQL_HOST and MYSQL_USER and MYSQL_PASSWORD and MYSQL_DATABASE:
@@ -36,9 +44,18 @@ class Config:
                 f"?ssl_disabled={ssl_param}"
             )
         else:
+            missing = [
+                k for k, v in [
+                    ('MYSQL_HOST', MYSQL_HOST),
+                    ('MYSQL_USER', MYSQL_USER),
+                    ('MYSQL_PASSWORD', MYSQL_PASSWORD),
+                    ('MYSQL_DATABASE', MYSQL_DATABASE),
+                ] if not v
+            ]
             raise RuntimeError(
-                "Database connection configuration missing! Set DATABASE_URL or MYSQL_HOST, MYSQL_USER, "
-                "MYSQL_PASSWORD, and MYSQL_DATABASE environment variables."
+                f"Database connection configuration missing ({', '.join(missing)})! "
+                "Add DATABASE_URL or MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD, and MYSQL_DATABASE "
+                "to your Render / cloud Environment Variables."
             )
 
     # Normalize driver prefixes for SQLAlchemy compatibility
