@@ -1,10 +1,11 @@
-from models import db, Booking, Passenger, CoachQuotaConfig, Train, utcnow
-from services.booking_service import COACH_PREFIXES, assign_berth_type, find_available_seat_number
+from models import db, Booking, Passenger, CoachQuotaConfig, Wallet, WalletTransaction, InsurancePolicy, utcnow
+from services.booking_service import COACH_PREFIXES, assign_berth_type, find_available_seat_number, _generate_ref
+
 
 def calculate_cancellation_refund(travel_class, status, original_passenger_fare):
     """
     Calculate cancellation charges and net refund amount according to IRCTC rules.
-    - Confirmed AC Class (1A, 2A, 3A, CC): flat ₹240 / ₹200 fee.
+    - Confirmed AC Class (1A, 2A, 3A, CC): flat ₹240 / ₹180 fee.
     - Confirmed Sleeper (SL) / 2S: flat ₹120 / ₹60 fee.
     - RAC / Waiting List: flat clerkage fee ₹60.
     """
@@ -19,15 +20,15 @@ def calculate_cancellation_refund(travel_class, status, original_passenger_fare)
             fee = 60.0
     else:  # RAC or WL
         fee = 60.0
-        
+
     refund = max(0.0, original_passenger_fare - fee)
     return round(fee, 2), round(refund, 2)
+
 
 def promote_rac_and_wl(train_id, journey_date, travel_class):
     """
     Core IRCTC Promotion Engine:
-    1. Upgrades RAC 1 -> CNF when a CNF berth becomes vacant, allocating coach & seat.
-       Allocates the specific vacated seat without duplicate seat collisions.
+    1. Upgrades RAC 1 -> CNF when a CNF berth becomes vacant, allocating vacated seat without collision.
     2. Upgrades WL 1 -> RAC when an RAC berth becomes vacant.
     3. Re-indexes remaining RAC & WL position numbers.
     """
@@ -35,27 +36,23 @@ def promote_rac_and_wl(train_id, journey_date, travel_class):
     if not config:
         return
 
-    # Fetch all non-cancelled passengers for this train run
     all_passengers = Passenger.query.join(Booking).filter(
         Booking.train_id == train_id,
         Booking.journey_date == journey_date,
         Booking.travel_class == travel_class,
         Passenger.is_cancelled == False
     ).all()
-    
+
     cnf_passengers = [p for p in all_passengers if p.current_status == 'CNF']
     rac_passengers = sorted([p for p in all_passengers if p.current_status == 'RAC'], key=lambda x: x.rac_wl_number or 9999)
     wl_passengers = sorted([p for p in all_passengers if p.current_status == 'WL'], key=lambda x: x.rac_wl_number or 9999)
-    
+
     coach_prefix = COACH_PREFIXES.get(travel_class, 'B')
     occupied_seats = {p.seat_no for p in cnf_passengers if p.seat_no is not None}
-    
-    # 1. Check if CNF seats are available to promote RAC passengers
+
     while len(cnf_passengers) < config.total_cnf_seats and rac_passengers:
         promoted = rac_passengers.pop(0)
         promoted.current_status = 'CNF'
-        
-        # Allocate lowest available vacated seat number
         seat_no, berth_type = find_available_seat_number(
             travel_class, occupied_seats, 1, config.total_cnf_seats,
             promoted.berth_preference, promoted.age
@@ -66,33 +63,30 @@ def promote_rac_and_wl(train_id, journey_date, travel_class):
         coach_num = ((seat_no - 1) // 72) + 1
         promoted.coach_no = f"{coach_prefix}{coach_num}"
         promoted.rac_wl_number = None
-        
         cnf_passengers.append(promoted)
-        
-    # 2. Check if RAC slots are available to promote WL passengers
+
     while len(rac_passengers) < config.total_rac_seats and wl_passengers:
         promoted = wl_passengers.pop(0)
         promoted.current_status = 'RAC'
         promoted.coach_no = 'RAC'
         promoted.berth_type = 'Side Lower (Shared)'
-        promoted.seat_no = None  # Seat number assigned at chart time
+        promoted.seat_no = None
         rac_passengers.append(promoted)
 
-    # 3. Update RAC position numbers (RAC 1, RAC 2...)
     for idx, p in enumerate(rac_passengers, start=1):
         p.rac_wl_number = idx
         p.coach_no = 'RAC'
         p.berth_type = 'Side Lower (Shared)'
         p.seat_no = (idx + 1) // 2
 
-    # 4. Update WL position numbers (WL 1, WL 2...)
     for idx, p in enumerate(wl_passengers, start=1):
         p.rac_wl_number = idx
 
+
 def cancel_passengers(booking_id, passenger_ids_to_cancel):
     """
-    Cancel specified passengers for a booking, calculate refunds,
-    and trigger RAC -> CNF & WL -> RAC cascading promotions.
+    Cancel specified passengers for a booking, calculate refunds, credit e-Wallet if used,
+    update linked Insurance Policy if fully cancelled, and trigger RAC -> CNF & WL -> RAC cascading promotions.
     """
     booking = db.session.get(Booking, booking_id)
     if not booking:
@@ -124,17 +118,31 @@ def cancel_passengers(booking_id, passenger_ids_to_cancel):
         p.rac_wl_number = None
         total_refund += refund
 
-    # Check if all passengers are cancelled
     active_remaining = Passenger.query.filter_by(booking_id=booking_id, is_cancelled=False).count()
     if active_remaining == 0:
         booking.status = 'CANCELLED'
+        if booking.insurance_policy:
+            booking.insurance_policy.status = 'CANCELLED'
     else:
         booking.status = 'PARTIALLY_CANCELLED'
 
+    # Instant zero-delay e-Wallet refund credit when original payment was via e-Wallet
+    if total_refund > 0 and booking.payment_method == 'EWALLET':
+        wallet = Wallet.query.filter_by(user_id=booking.user_id).first()
+        if wallet:
+            wallet.balance = round(wallet.balance + total_refund, 2)
+            db.session.add(WalletTransaction(
+                wallet_id=wallet.id,
+                tx_ref=_generate_ref('RFD'),
+                tx_type='REFUND',
+                amount=round(total_refund, 2),
+                description=f"Instant cancellation refund for PNR {booking.pnr}",
+                reference_pnr=booking.pnr
+            ))
+
     db.session.flush()
-
-    # Trigger automatic promotion cascade
     promote_rac_and_wl(booking.train_id, booking.journey_date, booking.travel_class)
-
     db.session.commit()
-    return True, f"Successfully cancelled {len(passengers)} passenger(s). Total Refund: ₹{total_refund:.2f}", total_refund
+
+    refund_note = " (credited to IRCTC e-Wallet)" if booking.payment_method == 'EWALLET' else ""
+    return True, f"Successfully cancelled {len(passengers)} passenger(s). Total Refund: ₹{total_refund:.2f}{refund_note}", total_refund

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Review & Payment - IRCTC NextGen eTicketing{% endblock %}
+{% block title %}Review &amp; Auto-Pay Gateway - IRCTC NextGen eTicketing{% endblock %}
 
 {% block content %}
 <div class="container py-4">
@@ -28,18 +28,18 @@
     </div>
 
     <div class="row justify-content-center">
-        <div class="col-lg-8">
+        <div class="col-lg-9">
             <div class="card shadow-lg border-0 rounded-4 bg-white">
                 <div class="card-header bg-irctc-gradient text-white py-3 rounded-top-4 text-center">
                     <div class="d-flex justify-content-center align-items-center mb-1">
                         <i class="fa-solid fa-shield-halved fa-2xl text-warning me-2"></i>
-                        <h4 class="fw-bold mb-0">IRCTC Secure Payment Gateway</h4>
+                        <h4 class="fw-bold mb-0">IRCTC Instant Auto-Pay &amp; e-Wallet Gateway</h4>
                     </div>
-                    <p class="small text-white-50 mb-0">Order Summary & Electronic Payment Verification</p>
+                    <p class="small text-white-50 mb-0">Zero Gateway Fee on e-Wallet &amp; UPI AutoPay | Co-Branded Reward Redemption</p>
                 </div>
-                
+
                 <div class="card-body p-4">
-                    
+
                     <!-- Train & Travel Summary -->
                     <div class="card bg-light border-0 p-3 mb-4 rounded-3">
                         <div class="row align-items-center">
@@ -47,19 +47,28 @@
                                 <span class="badge bg-dark text-warning me-1">{{ train.train_number }}</span>
                                 <h5 class="d-inline fw-bold text-primary">{{ train.name }}</h5>
                                 <div class="small text-muted mt-2">
-                                    <strong>{{ from_st.name }} ({{ from_st.code }})</strong> 
-                                    <i class="fa-solid fa-arrow-right mx-1 text-warning"></i> 
+                                    <strong>{{ from_st.name }} ({{ from_st.code }})</strong>
+                                    <i class="fa-solid fa-arrow-right mx-1 text-warning"></i>
                                     <strong>{{ to_st.name }} ({{ to_st.code }})</strong>
                                 </div>
                                 <div class="small text-muted mt-1">
-                                    Date: <strong>{{ pending.journey_date }}</strong> | 
-                                    Class: <span class="badge bg-secondary">{{ pending.travel_class }}</span> | 
-                                    Quota: <span class="badge bg-warning text-dark">{{ pending.quota }}</span>
+                                    Date: <strong>{{ pending.journey_date }}</strong> |
+                                    Class: <span class="badge bg-secondary">{{ pending.travel_class }}</span> |
+                                    Quota: <span class="badge bg-warning text-dark">{{ pending.quota }}</span> |
+                                    Channel: <span class="badge bg-info text-dark">{{ pending.booking_channel }}</span>
+                                </div>
+                                <div class="mt-2 d-flex flex-wrap gap-2">
+                                    {% if pending.vikalp_opted %}
+                                        <span class="badge bg-success"><i class="fa-solid fa-shuffle me-1"></i>VIKALP Opted (₹0 Alternate Shift)</span>
+                                    {% endif %}
+                                    {% if pending.insurance_opted %}
+                                        <span class="badge bg-primary"><i class="fa-solid fa-shield-heart me-1"></i>₹10L Insurance Included (₹{{ "%.2f"|format(pending.insurance_premium) }})</span>
+                                    {% endif %}
                                 </div>
                             </div>
                             <div class="col-md-4 text-md-end mt-2 mt-md-0">
-                                <span class="d-block small text-muted">Total Amount Payable:</span>
-                                <span class="fs-3 fw-bold text-success">₹{{ "%.2f"|format(pending.total_fare) }}</span>
+                                <span class="d-block small text-muted">Total Ticket + Ins Fare:</span>
+                                <span class="fs-3 fw-bold text-success">₹<span id="payableAmtDisplay">{{ "%.2f"|format(pending.total_fare) }}</span></span>
                             </div>
                         </div>
                     </div>
@@ -73,7 +82,7 @@
                                     <th>#</th>
                                     <th>Passenger Name</th>
                                     <th>Age / Gender</th>
-                                    <th>Berth Preference</th>
+                                    <th>Berth / Seat</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -82,39 +91,111 @@
                                         <td>{{ loop.index }}</td>
                                         <td class="fw-bold">{{ p.name }}</td>
                                         <td>{{ p.age }} yrs / {{ p.gender }}</td>
-                                        <td><span class="badge bg-light text-dark border">{{ p.berth_preference }}</span></td>
+                                        <td>
+                                            <span class="badge bg-light text-dark border">{{ p.berth_preference }}</span>
+                                            {% if p.preferred_seat_no %}
+                                                <span class="badge bg-success ms-1">Seat #{{ p.preferred_seat_no }}</span>
+                                            {% endif %}
+                                        </td>
                                     </tr>
                                 {% endfor %}
                             </tbody>
                         </table>
                     </div>
 
-                    <!-- Payment Option Tabs -->
-                    <h6 class="fw-bold text-secondary mb-2"><i class="fa-solid fa-credit-card me-1 text-primary"></i> Select Payment Method:</h6>
-                    <ul class="nav nav-pills nav-fill mb-3" id="paymentTabs" role="tablist">
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link active fw-bold" id="upi-tab" data-bs-toggle="tab" data-bs-target="#upi" type="button" role="tab">
-                                <i class="fa-solid fa-qrcode me-1"></i> BHIM / UPI (Instant)
-                            </button>
-                        </li>
-                        <li class="nav-item" role="presentation">
-                            <button class="nav-link fw-bold" id="card-tab" data-bs-toggle="tab" data-bs-target="#card" type="button" role="tab">
-                                <i class="fa-solid fa-credit-card me-1"></i> Debit / Credit Card
-                            </button>
-                        </li>
-                    </ul>
-
                     <form method="POST" action="{{ url_for('user.payment_mock') }}">
+                        <input type="hidden" name="payment_method" id="paymentMethodInput" value="EWALLET">
+
+                        <!-- Loyalty Points Redemption Box (from MySQL) -->
+                        {% if loyalty and loyalty.points_balance > 0 %}
+                        <div class="card border border-warning bg-warning-subtle mb-4 p-3 rounded-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" id="redeemLoyaltyCheck" name="redeem_loyalty" value="1">
+                                    <label class="form-check-label small fw-bold text-dark" for="redeemLoyaltyCheck">
+                                        <i class="fa-solid fa-award text-warning me-1"></i>
+                                        Redeem IRCTC Loyalty Points for Free/Discounted Rail Travel (Available: {{ loyalty.points_balance }} pts = ₹{{ loyalty.points_balance }})
+                                    </label>
+                                </div>
+                                <input type="hidden" name="loyalty_points_to_redeem" value="{{ loyalty.points_balance }}">
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <!-- Payment Option Tabs -->
+                        <h6 class="fw-bold text-secondary mb-2"><i class="fa-solid fa-credit-card me-1 text-primary"></i> Select Payment Method:</h6>
+                        <ul class="nav nav-pills nav-fill mb-3 gap-1" id="paymentTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active fw-bold small pay-tab-btn" data-method="EWALLET" data-bs-toggle="tab" data-bs-target="#ewallet" type="button" role="tab">
+                                    <i class="fa-solid fa-wallet me-1"></i> IRCTC e-Wallet <span class="badge bg-success ms-1">₹0 Fee</span>
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link fw-bold small pay-tab-btn" data-method="UPI_AUTOPAY" data-bs-toggle="tab" data-bs-target="#autopay" type="button" role="tab">
+                                    <i class="fa-solid fa-bolt me-1"></i> UPI AutoPay <span class="badge bg-success ms-1">1-Tap</span>
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link fw-bold small pay-tab-btn" data-method="UPI" data-bs-toggle="tab" data-bs-target="#upi" type="button" role="tab">
+                                    <i class="fa-solid fa-qrcode me-1"></i> BHIM / UPI
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link fw-bold small pay-tab-btn" data-method="CARD" data-bs-toggle="tab" data-bs-target="#card" type="button" role="tab">
+                                    <i class="fa-solid fa-credit-card me-1"></i> Card (+₹17.70)
+                                </button>
+                            </li>
+                        </ul>
+
                         <div class="tab-content mb-4" id="paymentTabsContent">
-                            
+                            <!-- IRCTC e-Wallet Tab -->
+                            <div class="tab-pane fade show active p-3 border rounded-3 bg-light" id="ewallet" role="tabpanel">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="fw-bold text-primary mb-1"><i class="fa-solid fa-wallet me-1"></i>IRCTC e-Wallet ({{ wallet.ewallet_id }})</h6>
+                                        <div class="small text-muted">Zero gateway charges, instant 1-tap settlement &amp; instant refund credits.</div>
+                                    </div>
+                                    <div class="text-end">
+                                        <small class="text-muted d-block">Available Balance</small>
+                                        <span class="fs-4 fw-bold {{ 'text-success' if wallet.balance >= pending.total_fare else 'text-danger' }}">₹{{ "%.2f"|format(wallet.balance) }}</span>
+                                    </div>
+                                </div>
+                                {% if wallet.balance < pending.total_fare %}
+                                    <div class="alert alert-warning small mt-2 mb-0 py-2">
+                                        Wallet balance is below ₹{{ "%.2f"|format(pending.total_fare) }}.
+                                        <a href="{{ url_for('eco.wallet_portal') }}" class="fw-bold text-primary">Top-Up e-Wallet Now</a> or use UPI AutoPay / BHIM UPI.
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            <!-- UPI AutoPay Tab -->
+                            <div class="tab-pane fade p-3 border rounded-3 bg-light" id="autopay" role="tabpanel">
+                                <h6 class="fw-bold text-dark mb-2"><i class="fa-solid fa-bolt text-warning me-1"></i>1-Tap UPI AutoPay Mandates (NPCI Verified)</h6>
+                                {% if autopay_mandates %}
+                                    {% for m in autopay_mandates %}
+                                        <div class="border rounded bg-white p-2 mb-2 d-flex justify-content-between align-items-center small">
+                                            <div>
+                                                <strong class="text-primary">{{ m.upi_id }}</strong> ({{ m.bank_name }})<br>
+                                                <span class="text-muted">Ref: {{ m.mandate_ref }} | Max Limit: ₹{{ "%.0f"|format(m.max_limit) }}</span>
+                                            </div>
+                                            <span class="badge bg-success">ACTIVE</span>
+                                        </div>
+                                    {% endfor %}
+                                {% else %}
+                                    <div class="small text-warning">
+                                        No active UPI AutoPay mandate configured. <a href="{{ url_for('eco.wallet_portal') }}" class="fw-bold">Setup UPI AutoPay Mandate</a> or pay via BHIM UPI.
+                                    </div>
+                                {% endif %}
+                            </div>
+
                             <!-- UPI Tab -->
-                            <div class="tab-pane fade show active text-center p-3 border rounded-3 bg-light" id="upi" role="tabpanel">
+                            <div class="tab-pane fade text-center p-3 border rounded-3 bg-light" id="upi" role="tabpanel">
                                 <div class="py-2">
                                     <i class="fa-solid fa-mobile-screen-button fa-2xl text-primary mb-2"></i>
                                     <h6>Virtual Payment Address (VPA) / UPI ID</h6>
                                     <div class="input-group w-75 mx-auto mt-2">
-                                        <input type="text" class="form-control text-center" placeholder="username@upi or mobile@paytm" value="passenger@okaxis" required>
-                                        <button class="btn btn-outline-secondary" type="button">Verify VPA</button>
+                                        <input type="text" class="form-control text-center" value="passenger@okaxis">
+                                        <button class="btn btn-outline-secondary" type="button">Verified</button>
                                     </div>
                                     <small class="text-muted d-block mt-2">Supports Google Pay, PhonePe, Paytm, BHIM</small>
                                 </div>
@@ -128,32 +209,37 @@
                                         <input type="text" class="form-control" value="{{ session.get('full_name', 'RAHUL SHARMA') }}">
                                     </div>
                                     <div class="col-12">
-                                        <label class="form-label small fw-semibold">Card Number</label>
+                                        <label class="form-label small fw-semibold">Card Number (Gateway Fee: ₹17.70)</label>
                                         <input type="text" class="form-control" value="4532 •••• •••• 8892">
-                                    </div>
-                                    <div class="col-6">
-                                        <label class="form-label small fw-semibold">Expiry Date</label>
-                                        <input type="text" class="form-control" value="12/28">
-                                    </div>
-                                    <div class="col-6">
-                                        <label class="form-label small fw-semibold">CVV</label>
-                                        <input type="password" class="form-control" value="888">
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         <button type="submit" class="btn btn-irctc-orange btn-lg w-100 py-3 rounded-3 shadow">
-                            <i class="fa-solid fa-lock me-2"></i> Pay ₹{{ "%.2f"|format(pending.total_fare) }} & Confirm Booking
+                            <i class="fa-solid fa-lock me-2"></i> Confirm &amp; Issue E-Ticket
                         </button>
                     </form>
 
                 </div>
                 <div class="card-footer bg-light text-center py-3 rounded-bottom-4 small text-muted border-top">
-                    <i class="fa-solid fa-shield-halved text-success me-1"></i> 256-bit SSL Encrypted Sandbox Gateway | Transaction retained for 5 days
+                    <i class="fa-solid fa-shield-halved text-success me-1"></i> 256-bit SSL Encrypted MySQL Transactional Ledger | Zero Gateway Fee via e-Wallet
                 </div>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const methodInput = document.getElementById('paymentMethodInput');
+        document.querySelectorAll('.pay-tab-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                methodInput.value = this.getAttribute('data-method');
+            });
+        });
+    });
+</script>
 {% endblock %}

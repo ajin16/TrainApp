@@ -36,14 +36,18 @@ class Config:
                 f"?ssl_disabled={ssl_param}"
             )
         else:
-            # Safe local fallback when no MySQL credentials are configured
-            _db_url = 'sqlite:///trainapp.db'
+            raise RuntimeError(
+                "Database connection configuration missing! Set DATABASE_URL or MYSQL_HOST, MYSQL_USER, "
+                "MYSQL_PASSWORD, and MYSQL_DATABASE environment variables."
+            )
 
     # Normalize driver prefixes for SQLAlchemy compatibility
     if _db_url.startswith('postgres://'):
         _db_url = _db_url.replace('postgres://', 'postgresql://', 1)
     elif _db_url.startswith('mysql://'):
         _db_url = _db_url.replace('mysql://', 'mysql+mysqlconnector://', 1)
+    elif _db_url.startswith('sqlite'):
+        raise RuntimeError("SQLite is disabled. Configure a MySQL or PostgreSQL database connection.")
 
     SQLALCHEMY_DATABASE_URI = _db_url
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -52,14 +56,10 @@ class Config:
     SQLALCHEMY_ENGINE_OPTIONS = {
         'pool_recycle': int(os.getenv('DB_POOL_RECYCLE', '280')),
         'pool_pre_ping': True,
+        'pool_size': int(os.getenv('DB_POOL_SIZE', '10')),
+        'max_overflow': int(os.getenv('DB_MAX_OVERFLOW', '20')),
+        'pool_timeout': int(os.getenv('DB_POOL_TIMEOUT', '30')),
     }
-    # Pool sizing parameters applicable to server-based connection pools (MySQL / PostgreSQL)
-    if not _db_url.startswith('sqlite'):
-        SQLALCHEMY_ENGINE_OPTIONS.update({
-            'pool_size': int(os.getenv('DB_POOL_SIZE', '10')),
-            'max_overflow': int(os.getenv('DB_MAX_OVERFLOW', '20')),
-            'pool_timeout': int(os.getenv('DB_POOL_TIMEOUT', '30')),
-        })
 
     # Render / web server port configuration
     PORT = int(os.getenv('PORT', 5000))

@@ -1,0 +1,140 @@
+{% extends 'base.html' %}
+
+{% block title %}IRCTC Air (₹50 Lakh Free Insurance) &amp; Intercity Bus - IRCTC{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="bg-irctc-gradient text-white rounded-4 p-4 mb-4 shadow-sm">
+        <span class="badge bg-success mb-2"><i class="fa-solid fa-shield-heart me-1"></i>Complimentary ₹50 Lakh Travel Insurance on Every Flight</span>
+        <h3 class="fw-bold mb-1"><i class="fa-solid fa-plane-departure text-warning me-2"></i>IRCTC Air &amp; Intercity Bus Reservations</h3>
+        <p class="small text-white-50 mb-0">Domestic &amp; International flights with zero hidden fees and ₹50 Lakh accident cover, plus state &amp; private Volvo AC intercity buses fetched from MySQL.</p>
+    </div>
+
+    <!-- Filter Form -->
+    <div class="card shadow-sm border-0 rounded-3 mb-4 bg-white">
+        <div class="card-body p-3">
+            <form method="GET" class="row g-2 align-items-center">
+                <div class="col-md-3">
+                    <select name="mode" class="form-select">
+                        <option value="">All Modes (Air &amp; Bus)</option>
+                        <option value="FLIGHT_DOMESTIC" {% if mode == 'FLIGHT_DOMESTIC' %}selected{% endif %}>Domestic Flights</option>
+                        <option value="FLIGHT_INTERNATIONAL" {% if mode == 'FLIGHT_INTERNATIONAL' %}selected{% endif %}>International Flights</option>
+                        <option value="BUS" {% if mode == 'BUS' %}selected{% endif %}>Intercity AC Buses</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <input type="text" name="origin" class="form-control" placeholder="Origin City / Code (e.g. Chennai)" value="{{ origin }}">
+                </div>
+                <div class="col-md-3">
+                    <input type="text" name="destination" class="form-control" placeholder="Destination (e.g. Bengaluru, Dubai)" value="{{ destination }}">
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-irctc-orange w-100 fw-bold"><i class="fa-solid fa-magnifying-glass me-1"></i>Search Schedules</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Services List -->
+    <div class="row g-3">
+        {% for s in services %}
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 rounded-3 bg-white h-100">
+                <div class="card-header bg-light py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="badge {{ 'bg-primary' if 'FLIGHT' in s.mode else 'bg-success' }} me-1">
+                            <i class="fa-solid {{ 'fa-plane' if 'FLIGHT' in s.mode else 'fa-bus' }} me-1"></i>
+                            {{ s.mode.replace('_', ' ') }}
+                        </span>
+                        <strong class="text-dark">{{ s.operator_name }} ({{ s.service_code }})</strong>
+                    </div>
+                    <span class="fs-5 fw-bold text-success">₹{{ "%.0f"|format(s.base_fare) }}</span>
+                </div>
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-center bg-light p-2 rounded mb-3 text-center">
+                        <div>
+                            <div class="fw-bold fs-5 text-primary">{{ s.departure_time }}</div>
+                            <small class="fw-semibold">{{ s.origin_city }} ({{ s.origin_code }})</small>
+                        </div>
+                        <div class="small text-muted">
+                            <div>{{ s.duration }}</div>
+                            <i class="fa-solid fa-arrow-right-long text-warning"></i>
+                            <div>{{ s.seat_class }}</div>
+                        </div>
+                        <div>
+                            <div class="fw-bold fs-5 text-primary">{{ s.arrival_time }}</div>
+                            <small class="fw-semibold">{{ s.destination_city }} ({{ s.destination_code }})</small>
+                        </div>
+                    </div>
+
+                    {% if s.complimentary_insurance_amount >= 5000000 %}
+                        <div class="small text-success fw-semibold mb-2">
+                            <i class="fa-solid fa-shield-check me-1"></i>Includes ₹50,00,000 Complimentary Air Travel Insurance
+                        </div>
+                    {% endif %}
+
+                    <form method="POST" class="row g-2 align-items-center">
+                        <input type="hidden" name="service_id" value="{{ s.id }}">
+                        <div class="col-md-4">
+                            <input type="date" name="travel_date" class="form-control form-control-sm" value="{{ default_date }}" required>
+                        </div>
+                        <div class="col-md-4">
+                            <input type="text" name="passenger_name" class="form-control form-control-sm" value="{{ session.get('full_name', '') }}" placeholder="Traveler Name" required>
+                        </div>
+                        <div class="col-md-2">
+                            <input type="number" name="seats_booked" class="form-control form-control-sm" min="1" max="{{ s.available_seats }}" value="1">
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-irctc-orange btn-sm w-100 fw-bold">Book</button>
+                        </div>
+                    </form>
+                    <small class="text-muted d-block mt-1">Seats Left: <strong>{{ s.available_seats }}</strong></small>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-12 text-center py-5 text-muted">No matching flight or bus schedules found.</div>
+        {% endfor %}
+    </div>
+
+    {% if my_bookings %}
+    <div class="card shadow-sm border-0 rounded-3 bg-white mt-5">
+        <div class="card-header bg-light fw-bold py-3 border-bottom">
+            <i class="fa-solid fa-ticket text-primary me-2"></i>My Flight &amp; Bus Reservations
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Booking Ref</th>
+                            <th>Operator / Service</th>
+                            <th>Route &amp; Date</th>
+                            <th>Passenger</th>
+                            <th>Insurance Cert</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for b in my_bookings %}
+                        <tr>
+                            <td class="fw-bold text-primary">{{ b.booking_ref }}</td>
+                            <td>{{ b.service.operator_name }} ({{ b.service.service_code }})</td>
+                            <td>{{ b.service.origin_code }} &rarr; {{ b.service.destination_code }} ({{ b.travel_date }})</td>
+                            <td>{{ b.passenger_name }} ({{ b.seats_booked }} seat)</td>
+                            <td>
+                                {% if b.insurance_certificate_no %}
+                                    <span class="badge bg-success">{{ b.insurance_certificate_no }} (₹50L)</span>
+                                {% else %}--{% endif %}
+                            </td>
+                            <td class="fw-bold text-success">₹{{ "%.2f"|format(b.total_fare) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -16,7 +16,7 @@
                     <label class="form-label fw-semibold text-secondary">Enter 10-Digit PNR Number</label>
                     <div class="input-group">
                         <span class="input-group-text bg-light"><i class="fa-solid fa-barcode"></i></span>
-                        <input type="text" name="pnr" class="form-control form-control-lg" placeholder="e.g. 2418901234" value="{{ pnr_query }}" maxlength="10" required>
+                        <input type="text" name="pnr" class="form-control form-control-lg" placeholder="e.g. 4210000001" value="{{ pnr_query }}" maxlength="10" required>
                     </div>
                 </div>
                 <div class="col-md-3 pt-md-4">
@@ -37,12 +37,15 @@
     {% if summary %}
         <!-- PNR Result Detail Card -->
         <div class="card shadow-lg border-0 rounded-3 mb-4">
-            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+            <div class="card-header bg-dark text-white d-flex flex-wrap justify-content-between align-items-center py-3 gap-2">
                 <div>
                     <span class="badge bg-warning text-dark fs-6 me-2">PNR: {{ summary.pnr }}</span>
                     <span class="fw-bold fs-5">{{ summary.train_number }} - {{ summary.train_name }}</span>
                 </div>
-                <div>
+                <div class="d-flex gap-2 align-items-center">
+                    {% if summary.vikalp_opted %}
+                        <span class="badge bg-info text-dark"><i class="fa-solid fa-shuffle me-1"></i>VIKALP ACTIVE</span>
+                    {% endif %}
                     {% if summary.chart_prepared %}
                         <span class="badge bg-success"><i class="fa-solid fa-check-circle me-1"></i> Chart Prepared</span>
                     {% else %}
@@ -69,13 +72,13 @@
                         <strong class="text-dark fs-6">{{ summary.journey_date }}</strong>
                     </div>
                     <div class="col-md-3">
-                        <small class="text-muted d-block">Class & Quota</small>
+                        <small class="text-muted d-block">Class &amp; Quota</small>
                         <span class="badge bg-primary fs-6 me-1">{{ summary.travel_class }}</span>
                         <span class="badge bg-secondary fs-6">{{ summary.quota }}</span>
                     </div>
                 </div>
 
-                <!-- Passenger Details Table comparing Booking Status vs Current Status -->
+                <!-- Passenger Details Table -->
                 <h6 class="fw-bold text-secondary mb-3"><i class="fa-solid fa-users me-2"></i>Passenger Status Details:</h6>
                 <div class="table-responsive mb-4">
                     <table class="table table-bordered align-middle text-center">
@@ -84,7 +87,7 @@
                                 <th>#</th>
                                 <th>Passenger Name</th>
                                 <th>Age / Gender</th>
-                                <th>Berth Preference</th>
+                                <th>Berth Pref.</th>
                                 <th>Booking Status</th>
                                 <th>Current Status</th>
                                 <th>Coach / Seat No</th>
@@ -98,12 +101,8 @@
                                     <td class="fw-bold text-start">{{ p.name }}</td>
                                     <td>{{ p.age }} / {{ p.gender }}</td>
                                     <td><span class="badge bg-light text-dark border">{{ p.berth_preference }}</span></td>
-                                    <td>
-                                        <span class="badge {{ p.booking_badge.badge }}">{{ p.booking_status_text }}</span>
-                                    </td>
-                                    <td>
-                                        <span class="badge {{ p.current_badge.badge }} fs-6">{{ p.current_status_text }}</span>
-                                    </td>
+                                    <td><span class="badge {{ p.booking_badge.badge }}">{{ p.booking_status_text }}</span></td>
+                                    <td><span class="badge {{ p.current_badge.badge }} fs-6">{{ p.current_status_text }}</span></td>
                                     <td class="fw-bold text-primary">{{ p.seat_display }}</td>
                                     <td>{{ p.berth_type }}</td>
                                 </tr>
@@ -112,17 +111,23 @@
                     </table>
                 </div>
 
-                <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mt-3 pt-3 border-top gap-2">
                     <div>
                         <span class="text-muted me-2">Total Ticket Fare:</span>
                         <span class="fs-5 fw-bold text-success">{{ summary.total_fare }}</span>
+                        {% if summary.insurance_policy %}
+                            <span class="badge bg-primary ms-2"><i class="fa-solid fa-shield-heart me-1"></i>Insured: ₹10 Lakh</span>
+                        {% endif %}
                     </div>
-                    <div>
-                        <a href="{{ url_for('user.ticket_detail', booking_id=summary.booking_id) }}" class="btn btn-outline-primary me-2">
-                            <i class="fa-solid fa-print me-1"></i> Print / Download E-Ticket
+                    <div class="d-flex flex-wrap gap-2">
+                        <a href="{{ url_for('eco.catering', pnr=summary.pnr) }}" class="btn btn-warning btn-sm fw-bold">
+                            <i class="fa-solid fa-utensils me-1"></i> Order E-Catering
+                        </a>
+                        <a href="{{ url_for('user.ticket_detail', booking_id=summary.booking_id) }}" class="btn btn-outline-primary btn-sm">
+                            <i class="fa-solid fa-print me-1"></i> E-Ticket / Schemes
                         </a>
                         {% if summary.status != 'CANCELLED' and not summary.chart_prepared %}
-                            <a href="{{ url_for('user.cancel_ticket_form', booking_id=summary.booking_id) }}" class="btn btn-outline-danger">
+                            <a href="{{ url_for('user.cancel_ticket_form', booking_id=summary.booking_id) }}" class="btn btn-outline-danger btn-sm">
                                 <i class="fa-solid fa-ban me-1"></i> Cancel Passengers
                             </a>
                         {% endif %}

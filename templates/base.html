@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ current_lang or 'en' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,20 +14,49 @@
 <body class="d-flex flex-column min-vh-100">
 
     <!-- Official IRCTC Top Utility Bar -->
-    <div class="irctc-top-bar d-none d-md-block">
-        <div class="container d-flex justify-content-between align-items-center">
+    <div class="irctc-top-bar">
+        <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div class="d-flex align-items-center gap-3">
-                <span><i class="fa-solid fa-landmark me-1 text-warning"></i> <strong>Ministry of Railways, Govt. of India</strong></span>
-                <span class="text-white-50">|</span>
-                <span><i class="fa-solid fa-headset me-1 text-warning"></i> Customer Care: <strong>139</strong></span>
+                <span class="d-none d-md-inline"><i class="fa-solid fa-landmark me-1 text-warning"></i> <strong>Ministry of Railways, Govt. of India</strong></span>
+                <span class="text-white-50 d-none d-md-inline">|</span>
+                <span><i class="fa-solid fa-headset me-1 text-warning"></i> Helpline / Rail Madad: <strong>139</strong></span>
             </div>
-            <div class="d-flex align-items-center gap-3">
-                <span id="liveClock"><i class="fa-regular fa-clock me-1 text-warning"></i> {{ server_now.strftime('%d-%b-%Y | %H:%M:%S') }} IST</span>
-                <span class="text-white-50">|</span>
-                <span class="badge {{ 'bg-success' if is_tatkal_open else 'bg-warning text-dark' }} px-2 py-1">
+            <div class="d-flex align-items-center gap-2 gap-md-3 ms-auto">
+                <span id="liveClock" class="d-none d-lg-inline"><i class="fa-regular fa-clock me-1 text-warning"></i> {{ server_now.strftime('%d-%b-%Y | %H:%M:%S') }} IST</span>
+                <span class="badge {{ 'bg-success' if is_tatkal_open else 'bg-warning text-dark' }} px-2 py-1 d-none d-sm-inline">
                     <i class="fa-solid {{ 'fa-door-open' if is_tatkal_open else 'fa-lock' }} me-1"></i>
-                    Tatkal Quota: {{ 'OPEN (10:00 AM)' if is_tatkal_open else 'OPENS AT 10:00 AM' }}
+                    Tatkal / PT: {{ 'OPEN (10:00 AM)' if is_tatkal_open else '10:00 AM' }}
                 </span>
+
+                {% if session.get('role') != 'admin' %}
+                    <!-- Multilingual Language Switcher (11 Indian Languages + English from DB) -->
+                    <div class="dropdown d-inline-block">
+                        <button class="btn btn-sm btn-outline-warning py-0 px-2 dropdown-toggle fw-semibold" style="font-size: 0.75rem;" type="button" data-bs-toggle="dropdown">
+                            <i class="fa-solid fa-language me-1"></i>
+                            {% for l in supported_languages %}
+                                {% if l.code == current_lang %}{{ l.native_name }}{% endif %}
+                            {% else %}
+                                English
+                            {% endfor %}
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end shadow" style="max-height: 320px; overflow-y: auto; z-index: 2000;">
+                            <li class="dropdown-header small fw-bold text-primary">Select Language (DB Master)</li>
+                            {% for l in supported_languages %}
+                                <li>
+                                    <a class="dropdown-item small d-flex justify-content-between align-items-center {{ 'active fw-bold' if l.code == current_lang else '' }}" href="{{ url_for('eco.set_language', lang_code=l.code) }}">
+                                        <span>{{ l.native_name }}</span>
+                                        <span class="text-muted ms-2" style="font-size: 0.72rem;">{{ l.name }}</span>
+                                    </a>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+
+                    <!-- Rail Connect Mobile Mode Toggle -->
+                    <a href="{{ url_for('user.rail_connect_portal') }}" class="btn btn-sm btn-light py-0 px-2 fw-bold text-dark" style="font-size: 0.75rem;" title="Open IRCTC Rail Connect Mobile App Mode">
+                        <i class="fa-solid fa-mobile-screen-button text-primary me-1"></i> Rail Connect App
+                    </a>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -56,13 +85,13 @@
                     <div class="lh-1">
                         <div class="d-flex align-items-center">
                             <span class="fw-bold fs-4 text-white tracking-wide">IRCTC</span>
-                            <span class="badge bg-warning text-dark ms-2 fw-semibold" style="font-size: 0.65rem;">eTicketing</span>
+                            <span class="badge bg-warning text-dark ms-2 fw-semibold" style="font-size: 0.65rem;">NextGen Ecosystem</span>
                         </div>
-                        <small class="d-block text-white-50" style="font-size: 0.72rem;">Indian Railway Catering and Tourism Corporation</small>
+                        <small class="d-block text-white-50" style="font-size: 0.72rem;">Railways, Catering, Stays, Flights & Tourism</small>
                     </div>
                 </a>
             {% endif %}
-            
+
             <button class="navbar-toggler text-white border-light" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
                 <span class="navbar-toggler-icon text-white"></span>
             </button>
@@ -70,7 +99,7 @@
             <div class="collapse navbar-collapse" id="navMenu">
                 <ul class="navbar-nav ms-auto mb-2 mb-lg-0 align-items-center">
                     {% if session.get('role') == 'admin' %}
-                        <!-- Dedicated Admin Management Navigation (Only Admin Panel, No Booking/User Options) -->
+                        <!-- Dedicated Admin Management Navigation (No Passenger Booking Options) -->
                         <li class="nav-item">
                             <a class="nav-link text-white px-2 py-1 {{ 'active fw-bold text-warning' if request.endpoint == 'admin.dashboard' else '' }}" href="{{ url_for('admin.dashboard') }}">
                                 <i class="fa-solid fa-gauge-high me-1 text-warning"></i> Dashboard
@@ -88,17 +117,22 @@
                         </li>
                         <li class="nav-item">
                             <a class="nav-link text-white px-2 py-1 {{ 'active fw-bold text-warning' if request.endpoint in ['admin.chart_prepare', 'admin.chart_view'] else '' }}" href="{{ url_for('admin.chart_prepare') }}">
-                                <i class="fa-solid fa-clipboard-check me-1 text-warning"></i> Charting Center
+                                <i class="fa-solid fa-clipboard-check me-1 text-warning"></i> Charting
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link text-white px-2 py-1 {{ 'active fw-bold text-warning' if request.endpoint in ['admin.bookings_list', 'admin.booking_detail'] else '' }}" href="{{ url_for('admin.bookings_list') }}">
-                                <i class="fa-solid fa-receipt me-1 text-warning"></i> Central Bookings
+                                <i class="fa-solid fa-receipt me-1 text-warning"></i> Bookings
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-white px-2 py-1 {{ 'active fw-bold text-warning' if request.endpoint == 'admin.ecosystem_console' else '' }}" href="{{ url_for('admin.ecosystem_console') }}">
+                                <i class="fa-solid fa-cubes me-1 text-warning"></i> Ecosystem Ops
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link text-white px-2 py-1 {{ 'active fw-bold text-warning' if request.endpoint == 'admin.users_list' else '' }}" href="{{ url_for('admin.users_list') }}">
-                                <i class="fa-solid fa-users-gear me-1 text-warning"></i> User Registry
+                                <i class="fa-solid fa-users-gear me-1 text-warning"></i> Users
                             </a>
                         </li>
                         <li class="nav-item ms-lg-2">
@@ -109,6 +143,7 @@
                                 <ul class="dropdown-menu dropdown-menu-end shadow">
                                     <li><span class="dropdown-item-text text-muted small"><i class="fa-solid fa-id-badge me-1"></i> Role: <strong>OPERATIONS ADMIN</strong></span></li>
                                     <li><a class="dropdown-item" href="{{ url_for('admin.dashboard') }}"><i class="fa-solid fa-gauge-high me-2 text-primary"></i> Operations Dashboard</a></li>
+                                    <li><a class="dropdown-item" href="{{ url_for('admin.ecosystem_console') }}"><i class="fa-solid fa-headset me-2 text-danger"></i> Rail Madad & Ecosystem Ops</a></li>
                                     <li><a class="dropdown-item" href="{{ url_for('admin.policies') }}"><i class="fa-solid fa-clock-rotate-left me-2 text-warning"></i> Policies & Daemons</a></li>
                                     <li><hr class="dropdown-divider"></li>
                                     <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}"><i class="fa-solid fa-right-from-bracket me-2"></i> Logout</a></li>
@@ -116,37 +151,78 @@
                             </div>
                         </li>
                     {% else %}
-                        <!-- Regular Passenger Navigation -->
+                        <!-- Regular Passenger & Ecosystem Navigation -->
                         <li class="nav-item">
-                            <a class="nav-link active text-white px-3" href="{{ url_for('user.index') }}">
-                                <i class="fa-solid fa-ticket me-1 text-warning"></i> Book Ticket
+                            <a class="nav-link text-white px-2 fw-semibold" href="{{ url_for('user.index') }}">
+                                <i class="fa-solid fa-ticket me-1 text-warning"></i> {{ t('nav_trains', 'Trains') }}
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-white px-3" href="{{ url_for('user.pnr_status') }}">
-                                <i class="fa-solid fa-magnifying-glass me-1 text-warning"></i> PNR Status
+                            <a class="nav-link text-white px-2" href="{{ url_for('user.chart_vacancy') }}">
+                                <i class="fa-solid fa-chair me-1 text-warning"></i> {{ t('nav_chart_vacancy', 'Chart Vacancy') }}
                             </a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link text-white px-3" href="{{ url_for('user.train_schedule') }}">
-                                <i class="fa-solid fa-clock me-1 text-warning"></i> Train Schedule
+                            <a class="nav-link text-white px-2" href="{{ url_for('user.pnr_status') }}">
+                                <i class="fa-solid fa-magnifying-glass me-1 text-warning"></i> {{ t('nav_pnr', 'PNR') }}
                             </a>
                         </li>
 
+                        <!-- Catering & Stays Dropdown -->
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle text-white px-2" href="#" role="button" data-bs-toggle="dropdown">
+                                <i class="fa-solid fa-utensils me-1 text-warning"></i> {{ t('nav_catering_stays', 'Food & Stays') }}
+                            </a>
+                            <ul class="dropdown-menu shadow">
+                                <li><a class="dropdown-item" href="{{ url_for('eco.catering') }}"><i class="fa-solid fa-bowl-food me-2 text-warning"></i> E-Catering (Food on Track)</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('eco.catering', category='ONBOARD_PANTRY') }}"><i class="fa-solid fa-kitchen-set me-2 text-primary"></i> Onboard Pantry & Base Kitchens</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('eco.catering', category='RAIL_NEER') }}"><i class="fa-solid fa-bottle-water me-2 text-info"></i> Jan Ahaar & Rail Neer</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" href="{{ url_for('eco.station_stays', facility_type='RETIRING_ROOM') }}"><i class="fa-solid fa-bed me-2 text-success"></i> Retiring Rooms & Dormitories</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('eco.station_stays', facility_type='EXECUTIVE_LOUNGE') }}"><i class="fa-solid fa-couch me-2 text-dark"></i> Executive Station Lounges</a></li>
+                            </ul>
+                        </li>
+
+                        <!-- Tourism & Multi-Modal Dropdown -->
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle text-white px-2" href="#" role="button" data-bs-toggle="dropdown">
+                                <i class="fa-solid fa-plane-departure me-1 text-warning"></i> {{ t('nav_tourism', 'Travel & Holidays') }}
+                            </a>
+                            <ul class="dropdown-menu shadow">
+                                <li><a class="dropdown-item" href="{{ url_for('eco.air_bus', mode='FLIGHT_DOMESTIC') }}"><i class="fa-solid fa-plane me-2 text-primary"></i> IRCTC Air (₹50L Insurance)</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('eco.air_bus', mode='BUS') }}"><i class="fa-solid fa-bus me-2 text-success"></i> IRCTC Bus Reservations</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('eco.hotels') }}"><i class="fa-solid fa-hotel me-2 text-warning"></i> Hotels Across India</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" href="{{ url_for('eco.tourism_packages', category='BHARAT_GAURAV') }}"><i class="fa-solid fa-om me-2 text-danger"></i> Bharat Gaurav & Pilgrimage</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('eco.tourism_packages', category='LUXURY_TRAIN') }}"><i class="fa-solid fa-crown me-2 text-warning"></i> Maharajas' Express & Golden Chariot</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('eco.tourism_packages') }}"><i class="fa-solid fa-suitcase-rolling me-2 text-info"></i> All Tour Packages</a></li>
+                            </ul>
+                        </li>
+
+                        <!-- Loyalty & Rail Madad -->
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle text-white px-2" href="#" role="button" data-bs-toggle="dropdown">
+                                <i class="fa-solid fa-life-ring me-1 text-warning"></i> More
+                            </a>
+                            <ul class="dropdown-menu shadow">
+                                <li><a class="dropdown-item" href="{{ url_for('eco.loyalty_cards') }}"><i class="fa-solid fa-credit-card me-2 text-primary"></i> Co-branded Cards & Loyalty</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('eco.rail_madad') }}"><i class="fa-solid fa-triangle-exclamation me-2 text-danger"></i> Rail Madad (24/7 Support)</a></li>
+                                <li><a class="dropdown-item" href="{{ url_for('user.train_schedule') }}"><i class="fa-solid fa-clock me-2 text-secondary"></i> Train Schedule</a></li>
+                            </ul>
+                        </li>
+
                         {% if session.get('user_id') %}
-                            <li class="nav-item">
-                                <a class="nav-link text-white px-3" href="{{ url_for('user.my_bookings') }}">
-                                    <i class="fa-solid fa-folder-open me-1 text-warning"></i> My Bookings
-                                </a>
-                            </li>
                             <li class="nav-item ms-lg-2">
                                 <div class="dropdown">
                                     <button class="btn btn-outline-light btn-sm dropdown-toggle rounded-pill px-3" type="button" data-bs-toggle="dropdown">
                                         <i class="fa-solid fa-user-circle me-1 text-warning"></i> {{ session.get('username') }}
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end shadow">
-                                        <li><span class="dropdown-item-text text-muted small"><i class="fa-solid fa-id-badge me-1"></i> Role: <strong>{{ session.get('role') | upper }}</strong></span></li>
-                                        <li><a class="dropdown-item" href="{{ url_for('user.my_bookings') }}"><i class="fa-solid fa-ticket me-2 text-primary"></i> Booking History (5 Days)</a></li>
+                                        <li><span class="dropdown-item-text text-muted small"><i class="fa-solid fa-id-badge me-1"></i> Passenger Account</span></li>
+                                        <li><a class="dropdown-item" href="{{ url_for('user.my_bookings') }}"><i class="fa-solid fa-ticket me-2 text-primary"></i> My Bookings & E-Tickets</a></li>
+                                        <li><a class="dropdown-item" href="{{ url_for('eco.master_passengers') }}"><i class="fa-solid fa-address-card me-2 text-info"></i> Master Passenger List</a></li>
+                                        <li><a class="dropdown-item" href="{{ url_for('eco.wallet_portal') }}"><i class="fa-solid fa-wallet me-2 text-success"></i> e-Wallet & UPI AutoPay</a></li>
+                                        <li><a class="dropdown-item" href="{{ url_for('eco.loyalty_cards') }}"><i class="fa-solid fa-award me-2 text-warning"></i> Loyalty Points & Cards</a></li>
                                         <li><hr class="dropdown-divider"></li>
                                         <li><a class="dropdown-item text-danger" href="{{ url_for('auth.logout') }}"><i class="fa-solid fa-right-from-bracket me-2"></i> Logout</a></li>
                                     </ul>
@@ -190,37 +266,83 @@
         {% block content %}{% endblock %}
     </main>
 
+    {% if session.get('role') != 'admin' %}
+    <!-- ASK DISHA 2.0 Floating AI Voice/Text Assistant Widget (DB-Backed) -->
+    <div class="btn-print-hide" style="position: fixed; bottom: 22px; right: 22px; z-index: 1080;">
+        <button id="dishaToggleBtn" class="btn btn-irctc-orange rounded-pill shadow-lg px-3 py-2 d-flex align-items-center gap-2 border border-white border-2" type="button">
+            <i class="fa-solid fa-robot fa-lg"></i>
+            <span class="fw-bold small">Ask Disha 2.0</span>
+        </button>
+    </div>
+
+    <div id="dishaChatWindow" class="card shadow-lg border-0 rounded-4 d-none btn-print-hide" style="position: fixed; bottom: 78px; right: 22px; width: 370px; max-width: calc(100vw - 32px); z-index: 1085; overflow: hidden;">
+        <div class="card-header bg-irctc-gradient text-white py-2 px-3 d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-2">
+                <i class="fa-solid fa-robot text-warning"></i>
+                <div>
+                    <div class="fw-bold small lh-1">Ask Disha 2.0 (AI Assistant)</div>
+                    <small class="text-white-50" style="font-size: 0.68rem;">Voice & Text &bull; Live MySQL Queries</small>
+                </div>
+            </div>
+            <button type="button" id="dishaCloseBtn" class="btn-close btn-close-white btn-sm"></button>
+        </div>
+        <div id="dishaMessages" class="card-body p-3 bg-light" style="height: 310px; overflow-y: auto;">
+            <div class="bg-white border rounded-3 p-2 mb-2 small shadow-xs">
+                <strong class="text-primary d-block mb-1"><i class="fa-solid fa-sparkles text-warning me-1"></i>Ask Disha 2.0:</strong>
+                Namaste! Try asking me:
+                <div class="d-flex flex-wrap gap-1 mt-2">
+                    <button type="button" class="btn btn-xs btn-outline-primary disha-chip" style="font-size: 0.7rem;" data-q="Trains from MAS to CBE tomorrow">Trains MAS &rarr; CBE</button>
+                    <button type="button" class="btn btn-xs btn-outline-success disha-chip" style="font-size: 0.7rem;" data-q="Where is my refund?">Refund Status</button>
+                    <button type="button" class="btn btn-xs btn-outline-dark disha-chip" style="font-size: 0.7rem;" data-q="Check wallet balance">Wallet & Points</button>
+                    <button type="button" class="btn btn-xs btn-outline-danger disha-chip" style="font-size: 0.7rem;" data-q="Need urgent rail madad help">Rail Madad</button>
+                </div>
+            </div>
+        </div>
+        <div class="card-footer bg-white p-2 border-top">
+            <form id="dishaForm" class="input-group input-group-sm">
+                <button type="button" id="dishaVoiceBtn" class="btn btn-outline-secondary" title="Voice Input (Web Speech)">
+                    <i class="fa-solid fa-microphone"></i>
+                </button>
+                <input type="text" id="dishaInput" class="form-control" placeholder="Ask PNR, book train, refund..." autocomplete="off">
+                <button type="submit" class="btn btn-irctc-orange fw-bold px-3">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Official IRCTC Footer -->
     <footer class="bg-dark text-white py-4 mt-5 border-top border-warning border-3">
         <div class="container text-center text-md-start">
             <div class="row gy-3">
                 <div class="col-md-5">
                     <h6 class="text-warning fw-bold mb-2">
-                        <i class="fa-solid fa-train me-2"></i>IRCTC NextGen eTicketing System
+                        <i class="fa-solid fa-train me-2"></i>IRCTC NextGen Comprehensive Ecosystem
                     </h6>
                     <p class="small text-white-50 mb-2">
-                        Official simulation of Indian Railways passenger reservation system with real-time CNF / RAC / WL status allocation, 14-day Advance Reservation Period (ARP), 10:00 AM Tatkal quota window, and 5-day transaction retention.
+                        Connected directly to Aiven Cloud MySQL. Full suite featuring Regular/Tatkal/Premium Tatkal/Current Booking, Vikalp, Chart Vacancy Selection, E-Catering, Retiring Rooms & Lounges, Air & Bus, Hotels, Bharat Gaurav & Luxury Trains, Co-Branded Loyalty Cards, and Rail Madad 24/7.
                     </p>
-                    <div class="d-flex gap-2">
-                        <span class="badge bg-secondary">PCI-DSS Compliant</span>
-                        <span class="badge bg-secondary">256-bit SSL</span>
-                        <span class="badge bg-secondary">Alembic Migrations</span>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <span class="badge bg-secondary">Cloud MySQL 8.0</span>
+                        <span class="badge bg-secondary">11 Indian Languages</span>
+                        <span class="badge bg-secondary">Ask Disha 2.0 AI</span>
                     </div>
                 </div>
                 <div class="col-md-3">
-                    <h6 class="text-light fw-semibold mb-2">Booking Services</h6>
+                    <h6 class="text-light fw-semibold mb-2">Quick Services</h6>
                     <ul class="list-unstyled small text-white-50 mb-0">
-                        <li class="mb-1"><a href="{{ url_for('user.index') }}" class="text-white-50 text-decoration-none hover-white">Book Train Ticket</a></li>
-                        <li class="mb-1"><a href="{{ url_for('user.pnr_status') }}" class="text-white-50 text-decoration-none hover-white">PNR Current Status</a></li>
-                        <li class="mb-1"><a href="{{ url_for('user.train_schedule') }}" class="text-white-50 text-decoration-none hover-white">Train Route & Schedule</a></li>
-                        <li class="mb-1"><a href="{{ url_for('user.my_bookings') }}" class="text-white-50 text-decoration-none hover-white">Transaction History (5 Days)</a></li>
+                        <li class="mb-1"><a href="{{ url_for('user.chart_vacancy') }}" class="text-white-50 text-decoration-none hover-white">Chart Vacancy & Seat Select</a></li>
+                        <li class="mb-1"><a href="{{ url_for('eco.catering') }}" class="text-white-50 text-decoration-none hover-white">E-Catering (Food on Track)</a></li>
+                        <li class="mb-1"><a href="{{ url_for('eco.station_stays') }}" class="text-white-50 text-decoration-none hover-white">Retiring Rooms & Lounges</a></li>
+                        <li class="mb-1"><a href="{{ url_for('eco.tourism_packages') }}" class="text-white-50 text-decoration-none hover-white">Maharajas' & Bharat Gaurav</a></li>
+                        <li class="mb-1"><a href="{{ url_for('eco.rail_madad') }}" class="text-white-50 text-decoration-none hover-white">Rail Madad (139 / 182)</a></li>
                     </ul>
                 </div>
                 <div class="col-md-4">
                     <h6 class="text-light fw-semibold mb-2">System Accounts</h6>
                     <p class="small text-white-50 mb-1">
                         <strong>Chief Admin:</strong> <code>admin</code> / <code>qwertyuiop</code><br>
-                        <strong>Southern Railway Admin:</strong> <code>south_admin</code> / <code>qwertyuiop</code><br>
                         <strong>Passenger Users:</strong> <code>anand</code>, <code>karthik</code>, <code>lakshmi</code> / <code>user123</code>
                     </p>
                 </div>
@@ -231,7 +353,7 @@
                     &copy; 2026 Indian Railway Catering and Tourism Corporation Ltd. (IRCTC) | All Rights Reserved.
                 </div>
                 <div class="mt-2 mt-md-0">
-                    Centre for Railway Information Systems (CRIS) | Designed with Antigravity AI
+                    Centre for Railway Information Systems (CRIS) &bull; Production MySQL Connected
                 </div>
             </div>
         </div>
@@ -254,26 +376,127 @@
         }, 1000);
 
         {% if session.get('user_id') %}
-        // Requirement 8: Inactivity Auto-Logout Tracker (5 minutes = 300 seconds)
+        // Inactivity Auto-Logout Tracker (5 minutes)
         (function() {
-            const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes = 300,000 ms
+            const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000;
             let idleTimer;
-
             function resetIdleTimer() {
                 clearTimeout(idleTimer);
                 idleTimer = setTimeout(function() {
                     window.location.href = "{{ url_for('auth.logout', reason='timeout') }}";
                 }, INACTIVITY_TIMEOUT_MS);
             }
-
-            // Events that register user activity
             ['mousemove', 'keydown', 'mousedown', 'scroll', 'touchstart'].forEach(function(evt) {
                 window.addEventListener(evt, resetIdleTimer, { passive: true });
             });
-
             resetIdleTimer();
         })();
         {% endif %}
+
+        // Ask Disha 2.0 Interactive Chat & Web Speech API Logic
+        (function() {
+            const toggleBtn = document.getElementById('dishaToggleBtn');
+            const chatWin = document.getElementById('dishaChatWindow');
+            const closeBtn = document.getElementById('dishaCloseBtn');
+            const form = document.getElementById('dishaForm');
+            const input = document.getElementById('dishaInput');
+            const msgBox = document.getElementById('dishaMessages');
+            const voiceBtn = document.getElementById('dishaVoiceBtn');
+            let historyLoaded = false;
+
+            if (!toggleBtn || !chatWin) return;
+
+            function appendMsg(sender, text, links, cards) {
+                const wrap = document.createElement('div');
+                wrap.className = sender === 'user'
+                    ? 'bg-primary text-white rounded-3 p-2 mb-2 ms-auto small shadow-xs'
+                    : 'bg-white border rounded-3 p-2 mb-2 me-auto small shadow-xs';
+                wrap.style.maxWidth = '92%';
+                wrap.innerHTML = (sender === 'user' ? '' : '<strong class="text-primary d-block mb-1">Disha 2.0:</strong>') + '<div>' + text + '</div>';
+
+                if (cards && cards.length) {
+                    cards.forEach(c => {
+                        const cardDiv = document.createElement('div');
+                        cardDiv.className = 'border rounded-2 p-2 mt-1 bg-light';
+                        cardDiv.innerHTML = `<div class="fw-bold text-dark">${c.train_number} ${c.train_name}</div>
+                            <div class="text-muted" style="font-size:0.72rem;">Dep ${c.dep} | Arr ${c.arr} | ${c.distance} km</div>
+                            <a href="${c.book_url}" class="btn btn-xs btn-irctc-orange mt-1 py-0 px-2" style="font-size:0.72rem;">Book Train</a>`;
+                        wrap.appendChild(cardDiv);
+                    });
+                }
+
+                if (links && links.length) {
+                    const linkRow = document.createElement('div');
+                    linkRow.className = 'd-flex flex-wrap gap-1 mt-2';
+                    links.forEach(l => {
+                        const a = document.createElement('a');
+                        a.href = l.url;
+                        a.className = 'btn btn-xs btn-outline-primary py-0 px-2';
+                        a.style.fontSize = '0.72rem';
+                        a.textContent = l.label;
+                        linkRow.appendChild(a);
+                    });
+                    wrap.appendChild(linkRow);
+                }
+
+                msgBox.appendChild(wrap);
+                msgBox.scrollTop = msgBox.scrollHeight;
+            }
+
+            async function sendQuery(text) {
+                if (!text) return;
+                appendMsg('user', text);
+                input.value = '';
+                try {
+                    const resp = await fetch('/api/ask-disha/chat', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({message: text})
+                    });
+                    const data = await resp.json();
+                    appendMsg('bot', data.reply || 'Sorry, please try again.', data.links, data.cards);
+                } catch (err) {
+                    appendMsg('bot', 'Connection error contacting Ask Disha service.');
+                }
+            }
+
+            toggleBtn.addEventListener('click', async function() {
+                chatWin.classList.toggle('d-none');
+                if (!chatWin.classList.contains('d-none') && !historyLoaded) {
+                    historyLoaded = true;
+                    try {
+                        const r = await fetch('/api/ask-disha/history');
+                        const d = await r.json();
+                        (d.history || []).forEach(h => {
+                            appendMsg('user', h.user_message);
+                            appendMsg('bot', h.bot_reply, h.links, h.cards);
+                        });
+                    } catch (e) {}
+                }
+            });
+
+            if (closeBtn) closeBtn.addEventListener('click', () => chatWin.classList.add('d-none'));
+            if (form) form.addEventListener('submit', e => { e.preventDefault(); sendQuery(input.value.trim()); });
+            document.querySelectorAll('.disha-chip').forEach(btn => {
+                btn.addEventListener('click', () => sendQuery(btn.getAttribute('data-q')));
+            });
+
+            if (voiceBtn) {
+                const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+                if (SpeechRec) {
+                    const rec = new SpeechRec();
+                    rec.lang = 'en-IN';
+                    rec.onresult = (evt) => {
+                        const transcript = evt.results[0][0].transcript;
+                        input.value = transcript;
+                        sendQuery(transcript);
+                    };
+                    voiceBtn.addEventListener('click', () => { rec.start(); });
+                } else {
+                    voiceBtn.title = 'Voice recognition unavailable in this browser';
+                }
+            }
+        })();
     </script>
     {% block scripts %}{% endblock %}
 </body>

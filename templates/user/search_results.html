@@ -45,6 +45,10 @@
                     <span><i class="fa-solid fa-train me-1"></i> <strong>{{ results | length }}</strong> Trains Available</span>
                     {% if quota == 'TQ' %}
                         <span class="badge bg-warning text-dark ms-2"><i class="fa-solid fa-bolt me-1"></i> Tatkal Quota</span>
+                    {% elif quota == 'PT' %}
+                        <span class="badge bg-danger text-white ms-2"><i class="fa-solid fa-fire me-1"></i> Premium Tatkal (Dynamic)</span>
+                    {% elif quota == 'CB' %}
+                        <span class="badge bg-info text-dark ms-2"><i class="fa-solid fa-clock me-1"></i> Current Booking (Post Chart)</span>
                     {% endif %}
                 </div>
             </div>

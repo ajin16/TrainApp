@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+
+{% block title %}IRCTC e-Wallet &amp; UPI AutoPay - NextGen{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold mb-1"><i class="fa-solid fa-wallet text-success me-2"></i>IRCTC e-Wallet &amp; UPI AutoPay</h3>
+            <p class="text-muted small mb-0">Zero Gateway Fee, 1-Tap Tatkal Checkout &amp; Instant Refund Ledger stored in MySQL.</p>
+        </div>
+        <span class="badge bg-dark text-warning fs-6 px-3 py-2">Wallet ID: {{ wallet.ewallet_id }}</span>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-5">
+            <div class="card shadow-sm border-0 rounded-3 bg-irctc-gradient text-white p-4 h-100">
+                <small class="text-white-50 text-uppercase fw-bold">Available IRCTC e-Wallet Balance</small>
+                <h1 class="display-5 fw-bold text-warning my-2">₹{{ "%.2f"|format(wallet.balance) }}</h1>
+                <p class="small text-white-50 mb-3">Aadhaar/PAN Verified &bull; Instant Tatkal Debit &bull; Zero PG Fee</p>
+
+                <form method="POST" class="row g-2">
+                    <input type="hidden" name="action" value="topup">
+                    <div class="col-7">
+                        <input type="number" step="50" min="50" max="50000" name="amount" class="form-control" value="2000" required>
+                    </div>
+                    <div class="col-5">
+                        <button type="submit" class="btn btn-warning w-100 fw-bold text-dark"><i class="fa-solid fa-plus me-1"></i>Add Money</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-md-7">
+            <div class="card shadow-sm border-0 rounded-3 bg-white h-100">
+                <div class="card-header bg-light py-3 fw-bold border-bottom">
+                    <i class="fa-solid fa-bolt text-warning me-2"></i>UPI AutoPay Mandates (Zero-Wait Checkout)
+                </div>
+                <div class="card-body p-3">
+                    <form method="POST" class="row g-2 mb-3 pb-3 border-bottom">
+                        <input type="hidden" name="action" value="add_autopay">
+                        <div class="col-md-4">
+                            <input type="text" name="upi_id" class="form-control form-control-sm" placeholder="name@okicici" required>
+                        </div>
+                        <div class="col-md-3">
+                            <input type="text" name="bank_name" class="form-control form-control-sm" placeholder="Bank (e.g. SBI UPI)" required>
+                        </div>
+                        <div class="col-md-3">
+                            <input type="number" name="max_limit" class="form-control form-control-sm" value="15000" required>
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold">Authorize</button>
+                        </div>
+                    </form>
+
+                    {% if not mandates %}
+                        <div class="small text-muted">No UPI AutoPay mandates linked yet.</div>
+                    {% else %}
+                        {% for m in mandates %}
+                        <div class="d-flex justify-content-between align-items-center p-2 mb-2 bg-light rounded border small">
+                            <div>
+                                <strong>{{ m.upi_id }}</strong> ({{ m.bank_name }}) &bull; Limit: ₹{{ "%.0f"|format(m.max_limit) }}
+                                <div class="text-muted" style="font-size: 0.72rem;">Mandate Ref: {{ m.mandate_ref }}</div>
+                            </div>
+                            <form method="POST" class="d-inline">
+                                <input type="hidden" name="action" value="toggle_autopay">
+                                <input type="hidden" name="mandate_id" value="{{ m.id }}">
+                                <button type="submit" class="btn btn-xs {{ 'btn-success' if m.is_active else 'btn-outline-secondary' }} py-0 px-2">
+                                    {{ 'ACTIVE (Pause)' if m.is_active else 'PAUSED (Activate)' }}
+                                </button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Transaction Ledger -->
+    <div class="card shadow-sm border-0 rounded-3 bg-white">
+        <div class="card-header bg-light fw-bold py-3 border-bottom">
+            <i class="fa-solid fa-clock-rotate-left me-2 text-primary"></i>e-Wallet Passbook Ledger (Fetched from MySQL)
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tx Ref</th>
+                            <th>Date</th>
+                            <th>Description</th>
+                            <th>Ref PNR</th>
+                            <th>Type</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tx in transactions %}
+                        <tr>
+                            <td class="fw-semibold">{{ tx.tx_ref }}</td>
+                            <td>{{ tx.created_at.strftime('%d-%b-%Y %H:%M') }}</td>
+                            <td>{{ tx.description }}</td>
+                            <td>{{ tx.reference_pnr or '--' }}</td>
+                            <td>
+                                <span class="badge {{ 'bg-success' if tx.tx_type in ['CREDIT', 'REFUND'] else 'bg-danger' }}">{{ tx.tx_type }}</span>
+                            </td>
+                            <td class="text-end fw-bold {{ 'text-success' if tx.tx_type in ['CREDIT', 'REFUND'] else 'text-danger' }}">
+                                {{ '+' if tx.tx_type in ['CREDIT', 'REFUND'] else '-' }}₹{{ "%.2f"|format(tx.amount) }}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">No wallet transactions recorded yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

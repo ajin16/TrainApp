@@ -18,6 +18,7 @@ def login():
             session['username'] = user.username
             session['full_name'] = user.full_name
             session['role'] = user.role
+            session['lang'] = user.preferred_language or 'en'
             session['last_activity'] = time.time()
             
             flash(f"Welcome back, {user.full_name}!", "success")

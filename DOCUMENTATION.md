@@ -1,9 +1,9 @@
 # IRCTC Railway Reservation & Operations System — Comprehensive Technical Documentation Report
 
-**Document Version:** 2.0  
-**Project:** IRCTC NextGen Train Booking & Administration Platform (`TrainApp`)  
-**Technology Stack:** Python 3.10+, Flask, SQLAlchemy ORM, Flask-Migrate (Alembic), MySQL 8.0+ / SQLite, Jinja2, TailwindCSS/Bootstrap, Gunicorn  
-**Environment:** Render Cloud / Aiven Cloud MySQL / Local Development  
+**Document Version:** 3.0  
+**Project:** IRCTC NextGen Comprehensive Train Booking, Ecosystem & Administration Platform (`TrainApp`)  
+**Technology Stack:** Python 3.12+, Flask, SQLAlchemy ORM, Flask-Migrate (Alembic), Aiven Cloud MySQL 8.0+, Jinja2, Bootstrap 5, Gunicorn  
+**Environment:** Render Cloud / Aiven Cloud MySQL 8.0 (Zero local DB/SQLite files)  
 
 ---
 
@@ -78,7 +78,6 @@ flowchart TD
     subgraph DataLayer["Data Access & Persistence Layer"]
         SQLA["SQLAlchemy ORM + Flask-Migrate"]
         MySQL[("Aiven Cloud MySQL 8.0\n(SSL Encrypted, Pooled)")]
-        LocalSQLite[("SQLite Dev Fallback\n(trainapp.db)")]
     end
 
     UI_Web --> PresentationLayer
@@ -92,7 +91,6 @@ flowchart TD
     ServiceLayer --> SQLA
     BackgroundLayer --> ServiceLayer
     SQLA --> MySQL
-    SQLA -.-> LocalSQLite
 ```
 
 ### 2.2 Security Architecture
@@ -486,14 +484,14 @@ Generates official, print-ready reservation slips conforming to Indian Railways 
 
 ## 7. Testing, Verification & Quality Assurance
 
-### 7.1 Automated Unit Test Suite (`tests/test_irctc_engine.py`)
-All core algorithms and workflows are covered by an automated test suite using an in-memory SQLite database isolation harness:
+### 7.1 Automated Unit & Integration Test Suite (`tests/test_irctc_engine.py`)
+All core rail engine workflows and 5-pillar ecosystem features are validated directly against an isolated **MySQL 8.0 Test Database** (`TrainApp_test` on Aiven Cloud — zero SQLite used anywhere):
 
 ```bash
-$ python -m unittest tests/test_irctc_engine.py
-Ran 12 tests in 2.805s
-OK
+$ python -m unittest discover tests -v
 ```
+
+*(See `tests/test_irctc_engine.py` for full coverage spanning Regular/Tatkal/PT/CB ticketing, Vikalp transfers, Chart Vacancy seat selection, e-Wallet/AutoPay, Travel Insurance, 11-language i18n, Ask Disha 2.0, E-Catering/Pantry/Rail Neer, Stays/Lounges, Air/Bus/Hotels/Luxury Trains, Co-branded Loyalty Cards, and Rail Madad.)*
 
 ### 7.2 Test Case Specifications
 
@@ -579,12 +577,12 @@ The database contains 59 major railway junctions covering South Indian routes an
    MYSQL_DATABASE=TrainApp
    MYSQL_SSL_DISABLED=False
    ```
-5. Apply database schema and seed data:
+5. Apply database migrations and idempotent MySQL seeding:
    ```bash
-   # Initialize tables
-   mysql -h <host> -P <port> -u <user> -p < schema.sql
-   # Seed master stations, trains, and bookings
-   mysql -h <host> -P <port> -u <user> -p TrainApp < seed.sql
+   # Apply Alembic schema migrations
+   flask db upgrade
+   # Idempotently seed railway master & full IRCTC ecosystem data in MySQL
+   python seed_data.py
    ```
 6. Launch application server:
    ```bash

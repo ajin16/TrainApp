@@ -10,6 +10,8 @@ from models import db, User, Station, Train, Booking
 from routes.auth_routes import auth_bp
 from routes.user_routes import user_bp
 from routes.admin_routes import admin_bp
+from routes.ecosystem_routes import eco_bp
+from services.i18n_service import get_supported_languages, translate
 
 migrate = Migrate()
 
@@ -21,20 +23,13 @@ def create_app(test_config=None, testing=False):
     if testing or app.config.get('TESTING'):
         app.config['TESTING'] = True
 
-    # Ensure engine options match the active database dialect (e.g. SQLite memory in tests doesn't take QueuePool options)
-    db_uri = str(app.config.get('SQLALCHEMY_DATABASE_URI', ''))
-    if db_uri.startswith('sqlite'):
-        engine_opts = dict(app.config.get('SQLALCHEMY_ENGINE_OPTIONS', {}))
-        for opt in ('pool_size', 'max_overflow', 'pool_timeout'):
-            engine_opts.pop(opt, None)
-        app.config['SQLALCHEMY_ENGINE_OPTIONS'] = engine_opts
-
     db.init_app(app)
     migrate.init_app(app, db)
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(user_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(eco_bp)
 
     # In-memory station cache with 60-second TTL to avoid redundant queries on every request
     _station_cache = {'time': 0, 'data': []}
@@ -65,6 +60,17 @@ def create_app(test_config=None, testing=False):
                 _station_cache['time'] = curr_time
             except Exception:
                 pass
+
+        current_lang = session.get('lang', 'en')
+        supported_langs = []
+        try:
+            supported_langs = get_supported_languages()
+        except Exception:
+            pass
+
+        def t(key, default_text=None):
+            return translate(key, lang_code=current_lang, fallback=default_text)
+
         return {
             'all_stations': _station_cache['data'],
             'server_now': now,
@@ -72,7 +78,11 @@ def create_app(test_config=None, testing=False):
             'tatkal_open_time_str': '10:00 AM',
             'arp_max_days': 14,
             'max_journey_date': (date.today() + timedelta(days=14)).strftime('%Y-%m-%d'),
-            'tomorrow_date_str': (date.today() + timedelta(days=1)).strftime('%Y-%m-%d')
+            'tomorrow_date_str': (date.today() + timedelta(days=1)).strftime('%Y-%m-%d'),
+            'supported_languages': supported_langs,
+            'current_lang': current_lang,
+            'channel_mode': session.get('channel_mode', 'WEB'),
+            't': t
         }
 
     @app.after_request
@@ -143,8 +153,9 @@ def create_app(test_config=None, testing=False):
         click.echo(f"Auto-Charting Completed: Generated {res['count']} reservation chart(s).")
 
     with app.app_context():
-        # Safe table creation for uninitialized databases or local SQLite
-        db.create_all()
+        # Ensure all configured tables exist on connected MySQL/PostgreSQL database
+        if os.environ.get('SKIP_CREATE_ALL', '0') != '1':
+            db.create_all()
         # Safe idempotent startup initialization:
         # Only seeds if database is completely uninitialized and not in test mode
         if not app.config.get('TESTING') and os.environ.get('AUTO_SEED', '1') == '1':

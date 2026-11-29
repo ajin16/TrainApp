@@ -1,22 +1,22 @@
 {% extends 'base.html' %}
 
-{% block title %}IRCTC - Indian Railway Train Booking & Tatkal Reservation{% endblock %}
+{% block title %}IRCTC - Indian Railway Train Booking & NextGen Ecosystem{% endblock %}
 
 {% block content %}
 <!-- Hero Section -->
 <div class="hero-banner mb-4">
     <div class="container text-center">
         <h1 class="display-5 fw-bold text-warning mb-2">
-            <i class="fa-solid fa-train me-2"></i>INDIAN RAILWAYS
+            <i class="fa-solid fa-train me-2"></i>{{ t('hero_title', 'INDIAN RAILWAYS') }}
         </h1>
-        <p class="fs-5 opacity-90 mb-3">Safety | Security | Punctuality | NextGen eTicketing</p>
+        <p class="fs-5 opacity-90 mb-3">{{ t('hero_subtitle', 'Safety | Security | Punctuality | NextGen eTicketing') }}</p>
         <div class="d-inline-flex flex-wrap gap-2 justify-content-center">
             <span class="badge arp-badge px-3 py-2 rounded-pill shadow-xs">
                 <i class="fa-solid fa-calendar-check me-1"></i> Advance Reservation Period (ARP): <strong>14 Days</strong> ({{ today_str }} to {{ max_date_str }})
             </span>
             <span class="badge {{ 'tatkal-badge-open' if is_tatkal_open else 'tatkal-badge-closed' }} px-3 py-2 rounded-pill shadow-xs">
                 <i class="fa-solid {{ 'fa-clock-rotate-left' if is_tatkal_open else 'fa-lock' }} me-1"></i>
-                Tatkal Quota: <strong>{{ 'OPEN (Started 10:00 AM)' if is_tatkal_open else 'OPENS 10:00 AM DAILY' }}</strong> (Next-Day Travel Only: {{ tomorrow_str }})
+                Tatkal & Premium Tatkal: <strong>{{ 'OPEN (Started 10:00 AM)' if is_tatkal_open else 'OPENS 10:00 AM DAILY' }}</strong>
             </span>
         </div>
     </div>
@@ -28,17 +28,22 @@
         <div class="col-lg-8">
             <div class="card card-search shadow border-0">
                 <div class="card-header bg-irctc-gradient text-white py-3 rounded-top-3 d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0 fw-bold"><i class="fa-solid fa-ticket me-2 text-warning"></i>BOOK TRAIN TICKET</h5>
-                    <span class="badge bg-warning text-dark px-2 py-1 small fw-semibold">14-Day ARP Active</span>
+                    <h5 class="mb-0 fw-bold"><i class="fa-solid fa-ticket me-2 text-warning"></i>{{ t('book_ticket_heading', 'BOOK TRAIN TICKET') }}</h5>
+                    <div class="d-flex gap-2 align-items-center">
+                        <a href="{{ url_for('user.chart_vacancy') }}" class="btn btn-xs btn-outline-warning py-0 px-2 small fw-semibold">
+                            <i class="fa-solid fa-chair me-1"></i> Chart Vacancy
+                        </a>
+                        <span class="badge bg-warning text-dark px-2 py-1 small fw-semibold">14-Day ARP Active</span>
+                    </div>
                 </div>
                 <div class="card-body p-4">
                     <form action="{{ url_for('user.search') }}" method="GET" id="trainSearchForm">
-                        
+
                         <!-- Station Selection Row -->
                         <div class="row g-3 align-items-center mb-3">
                             <div class="col-md-5">
                                 <label class="form-label fw-semibold text-secondary small">
-                                    <i class="fa-solid fa-location-dot text-primary me-1"></i> From Station
+                                    <i class="fa-solid fa-location-dot text-primary me-1"></i> {{ t('from_station_label', 'From Station') }}
                                 </label>
                                 <select name="from_station" id="from_station" class="form-select form-select-lg" required>
                                     <option value="" disabled selected>Select Source Station</option>
@@ -58,7 +63,7 @@
 
                             <div class="col-md-5">
                                 <label class="form-label fw-semibold text-secondary small">
-                                    <i class="fa-solid fa-location-arrow text-danger me-1"></i> To Station
+                                    <i class="fa-solid fa-location-arrow text-danger me-1"></i> {{ t('to_station_label', 'To Station') }}
                                 </label>
                                 <select name="to_station" id="to_station" class="form-select form-select-lg" required>
                                     <option value="" disabled selected>Select Destination Station</option>
@@ -75,10 +80,10 @@
                         <div class="row g-3 align-items-center mb-3">
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold text-secondary small">
-                                    <i class="fa-regular fa-calendar-days text-primary me-1"></i> Date of Journey 
+                                    <i class="fa-regular fa-calendar-days text-primary me-1"></i> {{ t('journey_date_label', 'Date of Journey') }}
                                     <span class="text-muted fw-normal">(Max 14 Days)</span>
                                 </label>
-                                <input type="date" name="journey_date" id="journey_date" class="form-control form-control-lg" 
+                                <input type="date" name="journey_date" id="journey_date" class="form-control form-control-lg"
                                        min="{{ today_str }}" max="{{ max_date_str }}" value="{{ today_str }}" required>
                                 <small class="text-muted d-block mt-1" style="font-size: 0.78rem;">
                                     Booking window open until: <strong>{{ max_date_str }}</strong>
@@ -87,11 +92,13 @@
 
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold text-secondary small">
-                                    <i class="fa-solid fa-users text-primary me-1"></i> Booking Quota
+                                    <i class="fa-solid fa-users text-primary me-1"></i> Booking Quota / Type
                                 </label>
                                 <select name="quota" id="quotaSelect" class="form-select form-select-lg">
-                                    <option value="GN" selected>GENERAL (GN)</option>
-                                    <option value="TQ">TATKAL (TQ) - 10:00 AM (Next Day Only)</option>
+                                    <option value="GN" selected>GENERAL / REGULAR (GN)</option>
+                                    <option value="TQ">TATKAL (TQ) - 10:00 AM (Next Day)</option>
+                                    <option value="PT">PREMIUM TATKAL (PT) - Dynamic Surge</option>
+                                    <option value="CB">CURRENT BOOKING (CB) - Post Chart</option>
                                     <option value="LD">LADIES (LD)</option>
                                     <option value="SS">LOWER BERTH / SR. CITIZEN (SS)</option>
                                 </select>
@@ -101,92 +108,171 @@
                             </div>
                         </div>
 
-                        <!-- Tatkal Notice Banner (Interactive) -->
+                        <!-- Tatkal / PT Notice Banner (Interactive) -->
                         <div id="tatkalAlertBanner" class="alert {{ 'alert-success' if is_tatkal_open else 'alert-warning' }} d-none py-2 px-3 mb-3 small" role="alert">
                             <i class="fa-solid fa-bolt me-1"></i>
-                            <strong>Tatkal Notice:</strong> 
+                            <strong>Tatkal / Premium Tatkal Notice:</strong>
                             {% if is_tatkal_open %}
-                                Tatkal window is currently <strong>OPEN</strong>. Travel date is locked to tomorrow (<strong>{{ tomorrow_str }}</strong>).
+                                Booking window is currently <strong>OPEN</strong>. Travel date is locked to tomorrow (<strong>{{ tomorrow_str }}</strong>).
                             {% else %}
-                                Tatkal booking strictly opens at <strong>10:00 AM server time</strong> for tomorrow's date (<strong>{{ tomorrow_str }}</strong>).
+                                Tatkal & Premium Tatkal open strictly at <strong>10:00 AM server time</strong> for tomorrow's date (<strong>{{ tomorrow_str }}</strong>).
                             {% endif %}
                         </div>
 
                         <button type="submit" class="btn btn-irctc-orange btn-lg w-100 py-3 shadow">
-                            <i class="fa-solid fa-magnifying-glass me-2"></i> SEARCH TRAINS
+                            <i class="fa-solid fa-magnifying-glass me-2"></i> {{ t('search_trains_btn', 'SEARCH TRAINS') }}
                         </button>
                     </form>
                 </div>
-                <div class="card-footer bg-light py-2 px-4 border-top text-muted small d-flex justify-content-between align-items-center">
-                    <span><i class="fa-solid fa-shield-halved text-success me-1"></i> Safe & Instant Confirmation Engine</span>
-                    <span><i class="fa-solid fa-clock-rotate-left me-1"></i> Booking History retained for 5 days</span>
+                <div class="card-footer bg-light py-2 px-4 border-top text-muted small d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <span><i class="fa-solid fa-shield-halved text-success me-1"></i> ₹10 Lakh Travel Insurance &amp; Vikalp Eligible</span>
+                    <span><i class="fa-solid fa-wallet text-primary me-1"></i> Zero PG Fee on e-Wallet &amp; UPI AutoPay</span>
                 </div>
             </div>
         </div>
 
-        <!-- Right Sidebar: PNR Enquiry & System Highlights -->
+        <!-- Right Sidebar: PNR Enquiry & Quick Action Links -->
         <div class="col-lg-4">
-            <!-- PNR Status Quick Check Card -->
             <div class="card shadow-sm border-0 mb-4 rounded-3">
                 <div class="card-header bg-irctc-gradient text-white fw-bold py-3">
                     <i class="fa-solid fa-magnifying-glass me-2 text-warning"></i> PNR STATUS ENQUIRY
                 </div>
                 <div class="card-body p-3">
-                    <p class="small text-muted mb-2">Check live reservation status (CNF, RAC, WL) by 10-digit PNR.</p>
+                    <p class="small text-muted mb-2">Check live CNF / RAC / WL, Vikalp transfers &amp; Insurance status by 10-digit PNR.</p>
                     <form action="{{ url_for('user.pnr_status') }}" method="GET">
                         <div class="input-group mb-2">
                             <input type="text" name="pnr" class="form-control" placeholder="Enter 10-digit PNR" maxlength="10" required>
                             <button type="submit" class="btn btn-irctc-orange px-3">Check</button>
                         </div>
                     </form>
-                    <small class="text-muted" style="font-size: 0.75rem;">Sample PNRs available in test dataset.</small>
+                    <div class="d-flex justify-content-between align-items-center mt-2">
+                        <a href="{{ url_for('user.chart_vacancy') }}" class="small text-decoration-none fw-semibold"><i class="fa-solid fa-chair me-1"></i>View Chart Vacancy</a>
+                        <a href="{{ url_for('user.train_schedule') }}" class="small text-decoration-none fw-semibold"><i class="fa-solid fa-clock me-1"></i>Train Schedule</a>
+                    </div>
                 </div>
             </div>
 
-            <!-- IRCTC Feature Matrix Card -->
+            <!-- Loyalty & Assistance Highlight Card -->
             <div class="card shadow-sm border-0 rounded-3">
                 <div class="card-header bg-white border-bottom fw-bold text-dark py-3">
-                    <i class="fa-solid fa-circle-check text-success me-2"></i> IRCTC Core Engine Features
+                    <i class="fa-solid fa-star text-warning me-2"></i> IRCTC Smart Tools &amp; Assistance
                 </div>
                 <div class="card-body p-3">
                     <ul class="list-unstyled mb-0 small">
                         <li class="mb-2 d-flex align-items-start">
-                            <i class="fa-solid fa-calendar-check text-primary me-2 mt-1"></i>
+                            <i class="fa-solid fa-shuffle text-primary me-2 mt-1"></i>
                             <div>
-                                <strong>14-Day Advance Booking Window:</strong>
-                                <div class="text-muted">Tickets can be booked from today up to 14 days in advance.</div>
+                                <strong>Vikalp Alternate Trains:</strong>
+                                <div class="text-muted">Waitlisted tickets automatically shifted to alternate route trains at ₹0 cost.</div>
                             </div>
                         </li>
                         <li class="mb-2 d-flex align-items-start">
-                            <i class="fa-solid fa-bolt text-warning me-2 mt-1"></i>
+                            <i class="fa-solid fa-address-card text-success me-2 mt-1"></i>
                             <div>
-                                <strong>10:00 AM Tatkal Quota:</strong>
-                                <div class="text-muted">Opens daily at 10:00 AM server time for immediate next-day travel only.</div>
+                                <strong>Master List &amp; e-Wallet AutoPay:</strong>
+                                <div class="text-muted">Save travelers once for 1-tap Tatkal checkout &amp; ₹0 fee e-Wallet payments.</div>
                             </div>
                         </li>
                         <li class="mb-2 d-flex align-items-start">
-                            <i class="fa-solid fa-clock-rotate-left text-info me-2 mt-1"></i>
+                            <i class="fa-solid fa-shield-heart text-info me-2 mt-1"></i>
                             <div>
-                                <strong>5-Day Transaction Retention:</strong>
-                                <div class="text-muted">Accessible user booking history is retained for 5 days from purchase date.</div>
-                            </div>
-                        </li>
-                        <li class="mb-2 d-flex align-items-start">
-                            <i class="fa-solid fa-arrow-up-right-dots text-success me-2 mt-1"></i>
-                            <div>
-                                <strong>Automated Cascade Promotion:</strong>
-                                <div class="text-muted">Cancelling CNF tickets automatically promotes RAC 1 $\rightarrow$ CNF and WL 1 $\rightarrow$ RAC.</div>
+                                <strong>Up to ₹10L / ₹50L Insurance:</strong>
+                                <div class="text-muted">₹10L rail accident cover (₹0.45) &amp; ₹50L free air insurance.</div>
                             </div>
                         </li>
                         <li class="d-flex align-items-start">
-                            <i class="fa-solid fa-database text-primary me-2 mt-1"></i>
+                            <i class="fa-solid fa-phone-volume text-danger me-2 mt-1"></i>
                             <div>
-                                <strong>Persistent Aiven MySQL & Alembic:</strong>
-                                <div class="text-muted">Safe schema migrations without database reset or data loss.</div>
+                                <strong>24/7 Rail Madad &amp; Ask Disha 2.0:</strong>
+                                <div class="text-muted">Instant AI voice/text assistant &amp; on-board emergency grievance desk.</div>
                             </div>
                         </li>
                     </ul>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- IRCTC Full Ecosystem Quick Service Hub -->
+    <div class="mt-5">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="fw-bold text-dark mb-0">
+                <i class="fa-solid fa-compass text-warning me-2"></i>Explore Complete IRCTC Ecosystem
+            </h4>
+            <span class="badge bg-primary-subtle text-primary border border-primary">100% Live MySQL Connected</span>
+        </div>
+        <div class="row g-3">
+            <div class="col-6 col-md-3">
+                <a href="{{ url_for('eco.catering') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
+                    <div class="card-body text-center p-3">
+                        <span class="badge bg-warning-subtle text-warning p-3 rounded-circle mb-2"><i class="fa-solid fa-utensils fa-xl"></i></span>
+                        <h6 class="fw-bold text-dark mb-1">E-Catering &amp; Pantry</h6>
+                        <p class="small text-muted mb-0">Food on Track (350+ stations), Vande Bharat Pantry &amp; Rail Neer</p>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ url_for('eco.station_stays') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
+                    <div class="card-body text-center p-3">
+                        <span class="badge bg-success-subtle text-success p-3 rounded-circle mb-2"><i class="fa-solid fa-bed fa-xl"></i></span>
+                        <h6 class="fw-bold text-dark mb-1">Retiring Rooms &amp; Lounges</h6>
+                        <p class="small text-muted mb-0">PNR-based AC Rooms, Dormitories &amp; Airport-style Lounges</p>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ url_for('eco.air_bus') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
+                    <div class="card-body text-center p-3">
+                        <span class="badge bg-primary-subtle text-primary p-3 rounded-circle mb-2"><i class="fa-solid fa-plane-departure fa-xl"></i></span>
+                        <h6 class="fw-bold text-dark mb-1">IRCTC Air &amp; Bus</h6>
+                        <p class="small text-muted mb-0">Flights with ₹50L free travel insurance &amp; Intercity AC Buses</p>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ url_for('eco.hotels') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
+                    <div class="card-body text-center p-3">
+                        <span class="badge bg-info-subtle text-info p-3 rounded-circle mb-2"><i class="fa-solid fa-hotel fa-xl"></i></span>
+                        <h6 class="fw-bold text-dark mb-1">Hotels Across India</h6>
+                        <p class="small text-muted mb-0">Budget-to-5-Star hotels near major railway junctions</p>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ url_for('eco.tourism_packages', category='BHARAT_GAURAV') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
+                    <div class="card-body text-center p-3">
+                        <span class="badge bg-danger-subtle text-danger p-3 rounded-circle mb-2"><i class="fa-solid fa-om fa-xl"></i></span>
+                        <h6 class="fw-bold text-dark mb-1">Bharat Gaurav Pilgrimage</h6>
+                        <p class="small text-muted mb-0">Ramayana Circuit, Jyotirlinga &amp; Domestic/Intl Tour Packages</p>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ url_for('eco.tourism_packages', category='LUXURY_TRAIN') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
+                    <div class="card-body text-center p-3">
+                        <span class="badge bg-dark text-warning p-3 rounded-circle mb-2"><i class="fa-solid fa-crown fa-xl"></i></span>
+                        <h6 class="fw-bold text-dark mb-1">Maharajas' &amp; Golden Chariot</h6>
+                        <p class="small text-muted mb-0">Flagship heritage luxury rail suites &amp; royal itineraries</p>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ url_for('eco.loyalty_cards') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
+                    <div class="card-body text-center p-3">
+                        <span class="badge bg-warning-subtle text-dark p-3 rounded-circle mb-2"><i class="fa-solid fa-credit-card fa-xl"></i></span>
+                        <h6 class="fw-bold text-dark mb-1">Co-Branded Cards &amp; Points</h6>
+                        <p class="small text-muted mb-0">Earn reward points for free rail tickets &amp; lounge passes</p>
+                    </div>
+                </a>
+            </div>
+            <div class="col-6 col-md-3">
+                <a href="{{ url_for('eco.rail_madad') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
+                    <div class="card-body text-center p-3">
+                        <span class="badge bg-danger text-white p-3 rounded-circle mb-2"><i class="fa-solid fa-life-ring fa-xl"></i></span>
+                        <h6 class="fw-bold text-dark mb-1">Rail Madad (24/7 SOS)</h6>
+                        <p class="small text-muted mb-0">Medical emergency, RPF 182 security &amp; onboard grievance tracking</p>
+                    </div>
+                </a>
             </div>
         </div>
     </div>
@@ -205,12 +291,17 @@
         const maxDate = "{{ max_date_str }}";
 
         function updateQuotaState() {
-            if (quotaSelect.value === 'TQ') {
+            if (quotaSelect.value === 'TQ' || quotaSelect.value === 'PT') {
                 tatkalAlert.classList.remove('d-none');
-                quotaHelp.innerHTML = `<span class="text-danger fw-semibold">Tatkal quota strictly locks journey date to tomorrow (${tomorrowDate}).</span>`;
+                quotaHelp.innerHTML = `<span class="text-danger fw-semibold">${quotaSelect.value === 'PT' ? 'Premium Tatkal (Dynamic Fare)' : 'Tatkal'} locks travel date to tomorrow (${tomorrowDate}).</span>`;
                 dateInput.value = tomorrowDate;
                 dateInput.min = tomorrowDate;
                 dateInput.max = tomorrowDate;
+            } else if (quotaSelect.value === 'CB') {
+                tatkalAlert.classList.add('d-none');
+                quotaHelp.innerHTML = `<span class="text-primary fw-semibold">Current Booking shows leftover seats after Reservation Chart preparation.</span>`;
+                dateInput.min = todayDate;
+                dateInput.max = maxDate;
             } else {
                 tatkalAlert.classList.add('d-none');
                 quotaHelp.innerText = 'Normal bookings open up to 14 days in advance.';
@@ -221,18 +312,6 @@
 
         quotaSelect.addEventListener('change', updateQuotaState);
         updateQuotaState();
-
-        // Swap button
-        const swapBtn = document.getElementById('swapStationsBtn');
-        const fromSelect = document.getElementById('from_station');
-        const toSelect = document.getElementById('to_station');
-        if (swapBtn && fromSelect && toSelect) {
-            swapBtn.addEventListener('click', function() {
-                const temp = fromSelect.value;
-                fromSelect.value = toSelect.value;
-                toSelect.value = temp;
-            });
-        }
     });
 </script>
 {% endblock %}

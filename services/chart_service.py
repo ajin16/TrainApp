@@ -1,25 +1,169 @@
 import os
 from datetime import datetime, date, timedelta, time
-from models import db, Booking, Passenger, ChartLog, Train, RouteStation, utcnow
+from models import (
+    db, Booking, Passenger, ChartLog, Train, RouteStation, CoachQuotaConfig,
+    VikalpSelection, Wallet, WalletTransaction, utcnow
+)
+from services.booking_service import (
+    COACH_PREFIXES, generate_pnr, get_class_availability, get_occupied_seat_numbers,
+    find_available_seat_number, find_alternate_trains_for_route, _generate_ref
+)
 
 # IRCTC 8-Hour Auto-Charting Constant
 AUTO_CHART_HOURS_BEFORE = 8
+
+
+def opt_in_vikalp_for_booking(booking_id, alternate_train_ids=None):
+    """
+    Opt an existing waitlisted booking into IRCTC VIKALP (Alternate Train Accommodation Scheme).
+    """
+    booking = db.session.get(Booking, booking_id)
+    if not booking:
+        return False, "Booking not found."
+    if booking.chart_prepared:
+        return False, "Cannot update Vikalp preference after Reservation Chart is prepared."
+
+    has_wl = any(p.current_status == 'WL' and not p.is_cancelled for p in booking.passengers)
+    if not has_wl:
+        return False, "Vikalp option is only applicable for Waitlisted (WL) bookings."
+
+    booking.vikalp_opted = True
+    # Replace prior opted rows cleanly
+    VikalpSelection.query.filter_by(booking_id=booking_id, status='OPTED').delete()
+
+    target_ids = [int(tid) for tid in (alternate_train_ids or []) if str(tid).isdigit()]
+    if not target_ids:
+        alternates = find_alternate_trains_for_route(
+            booking.from_station_id, booking.to_station_id, booking.journey_date, exclude_train_id=booking.train_id
+        )
+        target_ids = [a['train'].id for a in alternates[:3]]
+
+    if not target_ids:
+        db.session.commit()
+        return True, "Vikalp opted! No direct alternate train found for current date yet; system will monitor same-route capacity."
+
+    for alt_tid in target_ids:
+        db.session.add(VikalpSelection(
+            booking_id=booking.id,
+            alternate_train_id=alt_tid,
+            alternate_journey_date=booking.journey_date,
+            status='OPTED'
+        ))
+    db.session.commit()
+    return True, f"Vikalp Activated for PNR {booking.pnr} across {len(target_ids)} alternate train(s) at ₹0 extra cost!"
+
+
+def _try_vikalp_transfer_wl_booking(booking, wl_passengers):
+    """
+    Attempt to automatically shift Waitlisted passengers in a Vikalp-opted booking
+    to an alternate train on the same route having vacant CNF berths at zero extra fare.
+    Returns (transferred_count, new_booking_pnr | None).
+    """
+    if not booking.vikalp_opted or not wl_passengers:
+        return 0, None
+
+    selections = VikalpSelection.query.filter_by(booking_id=booking.id, status='OPTED').all()
+    candidate_train_ids = [sel.alternate_train_id for sel in selections]
+    if not candidate_train_ids:
+        alts = find_alternate_trains_for_route(
+            booking.from_station_id, booking.to_station_id, booking.journey_date, exclude_train_id=booking.train_id
+        )
+        candidate_train_ids = [a['train'].id for a in alts]
+
+    for alt_tid in candidate_train_ids:
+        if alt_tid == booking.train_id:
+            continue
+        alt_train = db.session.get(Train, alt_tid)
+        if not alt_train or not alt_train.is_active:
+            continue
+
+        # Check alternate train has equivalent travel_class (or fallback to 3A/SL)
+        cfg = CoachQuotaConfig.query.filter_by(train_id=alt_tid, travel_class=booking.travel_class).first()
+        target_class = booking.travel_class
+        if not cfg:
+            cfg = CoachQuotaConfig.query.filter_by(train_id=alt_tid).first()
+            if not cfg:
+                continue
+            target_class = cfg.travel_class
+
+        avail = get_class_availability(alt_tid, booking.journey_date, target_class, quota='GN')
+        if avail['cnf_left'] >= len(wl_passengers):
+            # Perform zero-cost Vikalp Transfer!
+            new_pnr = generate_pnr()
+            transferred_booking = Booking(
+                pnr=new_pnr,
+                user_id=booking.user_id,
+                train_id=alt_tid,
+                from_station_id=booking.from_station_id,
+                to_station_id=booking.to_station_id,
+                journey_date=booking.journey_date,
+                travel_class=target_class,
+                quota=booking.quota,
+                total_fare=0.0,  # Zero extra charge per IRCTC Vikalp scheme!
+                status='BOOKED',
+                booking_channel=booking.booking_channel,
+                payment_method=booking.payment_method,
+                vikalp_opted=True,
+                vikalp_transferred_from_pnr=booking.pnr
+            )
+            db.session.add(transferred_booking)
+            db.session.flush()
+
+            occupied = get_occupied_seat_numbers(alt_tid, booking.journey_date, target_class)
+            prefix = COACH_PREFIXES.get(target_class, 'B')
+
+            for orig_p in wl_passengers:
+                seat_no, b_type = find_available_seat_number(
+                    target_class, occupied, 1, cfg.total_cnf_seats, orig_p.berth_preference, orig_p.age
+                )
+                occupied.add(seat_no)
+                coach_num = ((seat_no - 1) // 72) + 1
+                new_p = Passenger(
+                    booking_id=transferred_booking.id,
+                    name=orig_p.name,
+                    age=orig_p.age,
+                    gender=orig_p.gender,
+                    berth_preference=orig_p.berth_preference,
+                    booking_status='VIKALP_CNF',
+                    current_status='CNF',
+                    coach_no=f"{prefix}{coach_num}",
+                    seat_no=seat_no,
+                    berth_type=b_type,
+                    is_cancelled=False
+                )
+                db.session.add(new_p)
+
+                orig_p.current_status = 'VIKALP_SHIFTED'
+                orig_p.coach_no = alt_train.train_number[:10]
+                orig_p.berth_type = f"PNR {new_pnr}"[:20]
+
+            for sel in selections:
+                if sel.alternate_train_id == alt_tid:
+                    sel.status = 'TRANSFERRED'
+                    sel.transferred_pnr = new_pnr
+                else:
+                    sel.status = 'REJECTED'
+
+            booking.status = 'VIKALP_SHIFTED'
+            return len(wl_passengers), new_pnr
+
+    return 0, None
+
 
 def prepare_reservation_chart(train_id, journey_date, trigger_type='MANUAL'):
     """
     Simulates IRCTC Reservation Chart Preparation:
     - Triggered automatically 8 hours before origin departure (or manually by admin).
     - Checks if chart is already prepared (idempotent).
+    - Processes Vikalp Alternate Train Shifts at ₹0 cost before cancelling remaining WL.
     - Locks all bookings for this train run (chart_prepared = True).
     - Finalizes seat assignments for RAC passengers.
-    - Auto-cancels remaining Waitlisted (WL) passengers with full refund minus nominal clerkage.
-    - Records execution in ChartLog.
+    - Auto-cancels remaining non-shifted Waitlisted (WL) passengers with refund.
     """
     train = db.session.get(Train, train_id)
     if not train:
         return False, "Train not found.", None
 
-    # 1. Idempotency check: if chart is already prepared, return existing record
     existing_log = ChartLog.query.filter_by(train_id=train_id, journey_date=journey_date).first()
     if existing_log:
         return True, f"Reservation chart for Train {train.train_number} on {journey_date.strftime('%d-%b-%Y')} is already prepared.", {
@@ -44,12 +188,19 @@ def prepare_reservation_chart(train_id, journey_date, trigger_type='MANUAL'):
     rac_count = 0
     wl_count = 0
     auto_cancelled_wl = 0
+    vikalp_shifted_count = 0
 
-    # 2. Process bookings and passenger status
     for booking in bookings:
         booking.chart_prepared = True
+
+        # Handle Vikalp opt-in transfers first for WL passengers in this booking
+        wl_in_booking = [p for p in booking.passengers if not p.is_cancelled and p.current_status == 'WL']
+        if booking.vikalp_opted and wl_in_booking:
+            shifted, _ = _try_vikalp_transfer_wl_booking(booking, wl_in_booking)
+            vikalp_shifted_count += shifted
+
         for p in booking.passengers:
-            if p.is_cancelled:
+            if p.is_cancelled or p.current_status == 'VIKALP_SHIFTED':
                 continue
 
             total_passengers += 1
@@ -58,22 +209,32 @@ def prepare_reservation_chart(train_id, journey_date, trigger_type='MANUAL'):
             elif p.current_status == 'RAC':
                 rac_count += 1
                 if not p.seat_no:
-                    # Finalize RAC seat assignment: allocate shared side-lower berth
                     p.seat_no = (p.rac_wl_number + 1) // 2 if p.rac_wl_number else 1
                     p.coach_no = 'RAC'
                     p.berth_type = 'Side Lower (Shared)'
             elif p.current_status == 'WL':
                 wl_count += 1
-                # IRCTC Rule: E-ticket waitlist passengers not confirmed after charting are auto-cancelled
                 p.is_cancelled = True
                 p.current_status = 'AUTO_CANCELLED_WL'
-                # Full refund for auto-cancelled WL minus nominal clerkage (Rs. 60)
                 fare_share = booking.total_fare / max(1, len(booking.passengers))
-                p.refund_amount = max(0.0, fare_share - 60.0)
+                refund_amt = max(0.0, fare_share - 60.0)
+                p.refund_amount = refund_amt
                 p.cancelled_at = utcnow()
                 auto_cancelled_wl += 1
 
-    # 3. Create ChartLog record
+                if refund_amt > 0 and booking.payment_method == 'EWALLET':
+                    w = Wallet.query.filter_by(user_id=booking.user_id).first()
+                    if w:
+                        w.balance = round(w.balance + refund_amt, 2)
+                        db.session.add(WalletTransaction(
+                            wallet_id=w.id,
+                            tx_ref=_generate_ref('WLR'),
+                            tx_type='REFUND',
+                            amount=round(refund_amt, 2),
+                            description=f"Auto-chart WL cancellation refund (PNR {booking.pnr})",
+                            reference_pnr=booking.pnr
+                        ))
+
     chart_log = ChartLog(
         train_id=train_id,
         journey_date=journey_date,
@@ -98,11 +259,12 @@ def prepare_reservation_chart(train_id, journey_date, trigger_type='MANUAL'):
         'rac_count': rac_count,
         'wl_count': wl_count,
         'auto_cancelled_wl': auto_cancelled_wl,
+        'vikalp_shifted': vikalp_shifted_count,
         'prepared_at': chart_log.prepared_at,
         'already_prepared': False,
         'trigger_type': trigger_type
     }
-    return True, f"Reservation chart prepared successfully for Train {train.train_number} ({total_passengers} passengers processed).", report
+    return True, f"Reservation chart prepared successfully for Train {train.train_number} ({total_passengers} passengers processed, {vikalp_shifted_count} Vikalp shifted).", report
 
 
 def get_train_origin_departure_time(train):
@@ -119,15 +281,11 @@ def check_and_auto_prepare_charts(hours_before=AUTO_CHART_HOURS_BEFORE, now=None
     Scans upcoming train departures and automatically creates reservation charts
     for any train departing within the next `hours_before` hours (default 8 hours)
     that has not yet been charted.
-    
-    Returns a dict with execution timestamp, count, and reports of charts created.
     """
     if now is None:
         now = datetime.now()
 
     charts_created = []
-    
-    # Check candidates for today, tomorrow, and day after tomorrow
     candidate_dates = [
         now.date(),
         now.date() + timedelta(days=1),
@@ -138,8 +296,7 @@ def check_and_auto_prepare_charts(hours_before=AUTO_CHART_HOURS_BEFORE, now=None
 
     for train in active_trains:
         for j_date in candidate_dates:
-            # 1. Check if train operates on this day of week
-            day_name = j_date.strftime('%a')  # Mon, Tue, Wed, etc.
+            day_name = j_date.strftime('%a')
             operates = (
                 'Daily' in (train.operating_days or '') or
                 day_name in (train.operating_days or '')
@@ -147,7 +304,6 @@ def check_and_auto_prepare_charts(hours_before=AUTO_CHART_HOURS_BEFORE, now=None
             if not operates:
                 continue
 
-            # 2. Get origin departure time
             dep_time_str = get_train_origin_departure_time(train)
             try:
                 dep_t = datetime.strptime(dep_time_str, '%H:%M').time()
@@ -155,14 +311,9 @@ def check_and_auto_prepare_charts(hours_before=AUTO_CHART_HOURS_BEFORE, now=None
                 dep_t = time(6, 0)
 
             scheduled_departure_dt = datetime.combine(j_date, dep_t)
-
-            # 3. Check if departure is within `hours_before` hours and not older than 2 days
             diff_hours = (scheduled_departure_dt - now).total_seconds() / 3600.0
 
-            # Condition: departure is within 12 hours (diff_hours <= hours_before)
-            # and departure is not older than 48 hours ago
             if diff_hours <= hours_before and diff_hours >= -48.0:
-                # 4. Check if chart has already been prepared
                 existing = ChartLog.query.filter_by(train_id=train.id, journey_date=j_date).first()
                 if not existing:
                     success, msg, report = prepare_reservation_chart(
@@ -184,10 +335,7 @@ def check_and_auto_prepare_charts(hours_before=AUTO_CHART_HOURS_BEFORE, now=None
 
 
 def get_upcoming_train_chart_statuses(hours_before=AUTO_CHART_HOURS_BEFORE, lookahead_days=2, now=None):
-    """
-    Build a comprehensive live monitoring list of upcoming train runs (today and next N days)
-    with their departure times, countdowns, occupancy, and 12-hour auto-charting status.
-    """
+    """Build live monitoring list of upcoming train runs with 8-hour auto-charting status."""
     if now is None:
         now = datetime.now()
 
@@ -217,17 +365,13 @@ def get_upcoming_train_chart_statuses(hours_before=AUTO_CHART_HOURS_BEFORE, look
             time_until_dep_seconds = (scheduled_departure_dt - now).total_seconds()
             time_until_dep_hours = time_until_dep_seconds / 3600.0
 
-            # Find existing ChartLog
             chart_log = ChartLog.query.filter_by(train_id=train.id, journey_date=j_date).first()
-
-            # Passenger & booking counts for this run
             bookings = Booking.query.filter_by(train_id=train.id, journey_date=j_date).all()
             active_passengers = [p for b in bookings for p in b.passengers if not p.is_cancelled]
             cnf_count = sum(1 for p in active_passengers if p.current_status == 'CNF')
             rac_count = sum(1 for p in active_passengers if p.current_status == 'RAC')
             wl_count = sum(1 for p in active_passengers if p.current_status == 'WL')
 
-            # Status determination
             if chart_log:
                 status_code = 'CHARTED'
                 status_label = 'Chart Prepared'
@@ -250,7 +394,6 @@ def get_upcoming_train_chart_statuses(hours_before=AUTO_CHART_HOURS_BEFORE, look
                 badge_class = 'bg-info text-dark'
                 can_prepare = True
 
-            # Format countdown display
             if time_until_dep_hours > 0:
                 h = int(time_until_dep_hours)
                 m = int((time_until_dep_hours % 1) * 60)
@@ -281,18 +424,12 @@ def get_upcoming_train_chart_statuses(hours_before=AUTO_CHART_HOURS_BEFORE, look
                 'total_passengers': len(active_passengers)
             })
 
-    # Sort schedules by scheduled departure time ascending
     schedules.sort(key=lambda s: s['scheduled_departure_dt'])
     return schedules
 
 
 def get_full_passenger_chart(chart_log_id):
-    """
-    Generate the official Railway Station Reservation Chart Display:
-    - Lists all confirmed passengers grouped by Coach & Seat Number.
-    - Lists RAC finalized passengers.
-    - Lists Auto-Cancelled & Refunded Waitlisted passengers.
-    """
+    """Generate Official Railway Station Reservation Chart Display."""
     chart_log = db.session.get(ChartLog, chart_log_id)
     if not chart_log:
         return None
@@ -337,7 +474,6 @@ def get_full_passenger_chart(chart_log_id):
             elif p.is_cancelled:
                 other_cancelled_list.append(p_dict)
 
-    # Sort confirmed passengers by Coach then Seat
     confirmed_list.sort(key=lambda x: (str(x['coach_no']), int(x['seat_no']) if str(x['seat_no']).isdigit() else 999))
 
     return {

@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+
+{% block title %}Live Chart Vacancy &amp; Seat Selection - IRCTC{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2">
+        <div>
+            <h3 class="fw-bold mb-1 text-dark">
+                <i class="fa-solid fa-chair text-warning me-2"></i>Chart Vacancy &amp; Live Berth Selection
+            </h3>
+            <p class="text-muted small mb-0">Inspect real-time vacant berths by coach &amp; berth type from MySQL, filter Lower Berths for Senior Citizens, and book last-minute seats directly.</p>
+        </div>
+        <a href="{{ url_for('user.index') }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left me-1"></i> Train Search</a>
+    </div>
+
+    <!-- Filter Form -->
+    <div class="card shadow-sm border-0 rounded-3 mb-4 bg-white">
+        <div class="card-body p-4">
+            <form method="GET" action="{{ url_for('user.chart_vacancy') }}" class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold text-secondary">Select Active Train</label>
+                    <select name="train_id" class="form-select" required>
+                        <option value="" disabled {% if not selected_train_id %}selected{% endif %}>Choose Train Number &amp; Name</option>
+                        {% for tr in trains %}
+                            <option value="{{ tr.id }}" {% if selected_train_id == tr.id %}selected{% endif %}>
+                                {{ tr.train_number }} - {{ tr.name }} ({{ tr.source_station.code }} &rarr; {{ tr.destination_station.code }})
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text-secondary">Journey Date</label>
+                    <input type="date" name="journey_date" class="form-control" value="{{ journey_date }}" min="{{ today_str }}" max="{{ max_date_str }}" required>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-check pb-2">
+                        <input class="form-check-input" type="checkbox" name="only_lower" value="1" id="onlyLowerCheck" {% if only_lower %}checked{% endif %}>
+                        <label class="form-check-label small fw-semibold" for="onlyLowerCheck">
+                            Lower / Window Only (Sr. Citizen)
+                        </label>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-irctc-orange w-100 fw-bold">
+                        <i class="fa-solid fa-magnifying-glass me-1"></i> Check Berths
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if vacancy_data %}
+        <!-- Train Chart Banner -->
+        <div class="card shadow-sm border-0 rounded-3 mb-4 bg-irctc-gradient text-white">
+            <div class="card-body p-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                    <span class="badge bg-warning text-dark fs-6 me-2">{{ vacancy_data.train.train_number }}</span>
+                    <strong class="fs-5">{{ vacancy_data.train.name }}</strong>
+                    <div class="small text-white-50 mt-1">
+                        {{ vacancy_data.from_st.name }} ({{ vacancy_data.from_st.code }}) &rarr; {{ vacancy_data.to_st.name }} ({{ vacancy_data.to_st.code }}) |
+                        Date: <strong>{{ vacancy_data.journey_date.strftime('%d-%b-%Y') }}</strong>
+                    </div>
+                </div>
+                <div class="text-end">
+                    {% if vacancy_data.chart_prepared %}
+                        <span class="badge bg-success fs-6 px-3 py-2"><i class="fa-solid fa-check-circle me-1"></i> Chart Prepared (Current Booking Open)</span>
+                    {% else %}
+                        <span class="badge bg-warning text-dark fs-6 px-3 py-2"><i class="fa-solid fa-clock me-1"></i> Pre-Chart Live Availability</span>
+                    {% endif %}
+                    <div class="small text-white-50 mt-1">Total Vacant Berths Shown: <strong>{{ vacancy_data.total_vacant }}</strong></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Coach Classes -->
+        {% set target_quota = 'CB' if vacancy_data.chart_prepared else 'GN' %}
+        {% for cls in vacancy_data.classes %}
+            <div class="card shadow-sm border-0 rounded-3 mb-4 bg-white">
+                <div class="card-header bg-light py-3 d-flex justify-content-between align-items-center border-bottom">
+                    <div>
+                        <span class="badge bg-primary fs-6 me-2">{{ cls.travel_class }}</span>
+                        <strong class="text-dark">Vacant Berths: {{ cls.vacant_count }}</strong>
+                        <span class="text-muted small ms-2">(Occupied: {{ cls.occupied_count }} / Capacity: {{ cls.total_capacity }})</span>
+                    </div>
+                    <span class="small text-muted">Click any vacant berth chip to book directly with seat pre-selected</span>
+                </div>
+                <div class="card-body p-3">
+                    {% if not cls.vacant_seats %}
+                        <div class="text-muted small p-2">No vacant berths matching your filter in class {{ cls.travel_class }}.</div>
+                    {% else %}
+                        <div class="d-flex flex-wrap gap-2">
+                            {% for seat in cls.vacant_seats %}
+                                <a href="{{ url_for('user.book_form', train_id=vacancy_data.train.id, from=vacancy_data.from_st.code, to=vacancy_data.to_st.code, date=journey_date, class=cls.travel_class, quota=target_quota, preferred_seat=seat.seat_no) }}"
+                                   class="btn btn-sm {{ 'btn-outline-success fw-bold' if seat.is_lower else 'btn-outline-primary' }} shadow-xs"
+                                   title="Book {{ seat.coach_no }}-{{ seat.seat_no }} ({{ seat.berth_type }})">
+                                    <i class="fa-solid fa-bed me-1"></i>{{ seat.coach_no }}-{{ seat.seat_no }}
+                                    <span class="badge {{ 'bg-success' if seat.is_lower else 'bg-secondary' }} ms-1">{{ seat.berth_type }}</span>
+                                </a>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        {% endfor %}
+    {% endif %}
+</div>
+{% endblock %}

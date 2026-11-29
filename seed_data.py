@@ -22,14 +22,19 @@ def is_database_seeded():
 def seed_if_empty(app=None):
     """
     Safe entry point for application startup.
-    Only runs seeding if the database is completely uninitialized.
-    Never drops tables and never overwrites existing records.
+    Only runs core seeding if the database is completely uninitialized.
+    Always ensures new ecosystem tables are idempotently populated if empty.
     """
     if not is_database_seeded():
         print("[Database Init] Empty or partially seeded database detected. Running initial safe seed...")
         return seed(app=app, force=False)
     else:
-        print("[Database Init] Database already initialized. Skipping redundant seed.")
+        print("[Database Init] Core database already initialized. Checking ecosystem tables...")
+        try:
+            from seed_ecosystem import seed_ecosystem_if_empty
+            seed_ecosystem_if_empty()
+        except Exception as e:
+            print(f"[Ecosystem Init] Skipped ecosystem check: {e}")
         return False
 
 def seed(app=None, force=False):
@@ -58,16 +63,10 @@ def build_data(app=None, force=False):
         # 1. Wipe all existing data ONLY if force=True
         if force:
             print("--> Force mode active: Deleting all existing data currently in database...")
-            if db.engine.name == 'sqlite':
-                db.session.execute(db.text("PRAGMA foreign_keys = OFF;"))
-                for table in ['chart_logs', 'passengers', 'bookings', 'coach_quota_configs', 'route_stations', 'trains', 'stations', 'users']:
-                    db.session.execute(db.text(f"DELETE FROM {table};"))
-                db.session.execute(db.text("PRAGMA foreign_keys = ON;"))
-            else:
-                db.session.execute(db.text("SET FOREIGN_KEY_CHECKS = 0;"))
-                for table in ['chart_logs', 'passengers', 'bookings', 'coach_quota_configs', 'route_stations', 'trains', 'stations', 'users']:
-                    db.session.execute(db.text(f"TRUNCATE TABLE {table};"))
-                db.session.execute(db.text("SET FOREIGN_KEY_CHECKS = 1;"))
+            db.session.execute(db.text("SET FOREIGN_KEY_CHECKS = 0;"))
+            for table in ['chart_logs', 'passengers', 'bookings', 'coach_quota_configs', 'route_stations', 'trains', 'stations', 'users']:
+                db.session.execute(db.text(f"TRUNCATE TABLE {table};"))
+            db.session.execute(db.text("SET FOREIGN_KEY_CHECKS = 1;"))
             db.session.commit()
             print("--> Database wiped successfully.")
 
@@ -1027,5 +1026,11 @@ def build_data(app=None, force=False):
         print("--> Complete 2-Week Seeding Finished Successfully!")
         print(f"--> Total Passengers: {total_booked_pax} | CNF: {total_cnf_pax} | RAC: {total_rac_pax} | WAITING LIST (WL): {total_wl_pax}")
 
+        from seed_ecosystem import seed_ecosystem_data
+        seed_ecosystem_data()
+
 if __name__ == '__main__':
-    build_data()
+    from app import create_app
+    _app = create_app()
+    with _app.app_context():
+        seed_if_empty(_app)

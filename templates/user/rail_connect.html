@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+
+{% block title %}IRCTC Rail Connect Mobile Portal | NextGen eTicketing{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-5">
+            <div class="card shadow-lg border-3 border-dark rounded-5 overflow-hidden bg-light">
+                <!-- App Status Header -->
+                <div class="bg-irctc-gradient text-white p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="badge bg-warning text-dark fw-bold"><i class="fa-solid fa-mobile-screen-button me-1"></i> IRCTC Rail Connect</span>
+                        <a href="{{ url_for('eco.set_channel_mode', mode='WEB') }}" class="btn btn-xs btn-outline-light py-0 px-2 small">Desktop Web</a>
+                    </div>
+                    <h5 class="fw-bold mb-1">Welcome{% if session.get('full_name') %}, {{ session.get('full_name') }}{% endif %}</h5>
+                    <div class="small text-white-50">11 Indian Languages Enabled &bull; Mobile App Booking Channel Active</div>
+                </div>
+
+                <div class="p-3">
+                    <!-- Quick Language Pills -->
+                    <div class="mb-3">
+                        <div class="small fw-bold text-secondary mb-1"><i class="fa-solid fa-language me-1 text-primary"></i>Switch Language (11+ Languages):</div>
+                        <div class="d-flex flex-wrap gap-1">
+                            {% for l in supported_languages %}
+                                <a href="{{ url_for('eco.set_language', lang_code=l.code) }}" class="btn btn-xs {{ 'btn-primary fw-bold' if l.code == current_lang else 'btn-outline-secondary' }} py-0 px-2" style="font-size: 0.72rem;">
+                                    {{ l.native_name }}
+                                </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    {% if wallet %}
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <a href="{{ url_for('eco.wallet_portal') }}" class="card border-0 shadow-xs text-decoration-none p-2 bg-white">
+                                <small class="text-muted">IRCTC e-Wallet</small>
+                                <div class="fw-bold text-success fs-5">₹{{ "%.2f"|format(wallet.balance) }}</div>
+                            </a>
+                        </div>
+                        <div class="col-6">
+                            <a href="{{ url_for('eco.loyalty_cards') }}" class="card border-0 shadow-xs text-decoration-none p-2 bg-white">
+                                <small class="text-muted">Loyalty Points</small>
+                                <div class="fw-bold text-primary fs-5">{{ loyalty.points_balance if loyalty else 0 }} pts</div>
+                            </a>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Quick Rail Search -->
+                    <div class="card border-0 shadow-sm rounded-4 mb-3 bg-white">
+                        <div class="card-body p-3">
+                            <h6 class="fw-bold text-dark mb-2"><i class="fa-solid fa-train text-warning me-1"></i> Quick Train Search (Mobile)</h6>
+                            <form action="{{ url_for('user.search') }}" method="GET">
+                                <div class="mb-2">
+                                    <select name="from_station" class="form-select form-select-sm" required>
+                                        <option value="" disabled selected>From Station</option>
+                                        {% for st in stations %}
+                                            <option value="{{ st.code }}">{{ st.name }} ({{ st.code }})</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="mb-2">
+                                    <select name="to_station" class="form-select form-select-sm" required>
+                                        <option value="" disabled selected>To Station</option>
+                                        {% for st in stations %}
+                                            <option value="{{ st.code }}">{{ st.name }} ({{ st.code }})</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6">
+                                        <input type="date" name="journey_date" class="form-control form-control-sm" value="{{ today_str }}" min="{{ today_str }}" max="{{ max_date_str }}" required>
+                                    </div>
+                                    <div class="col-6">
+                                        <select name="quota" class="form-select form-select-sm">
+                                            <option value="GN">General (GN)</option>
+                                            <option value="TQ">Tatkal (TQ)</option>
+                                            <option value="PT">Prem Tatkal (PT)</option>
+                                            <option value="CB">Current (CB)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-irctc-orange btn-sm w-100 fw-bold py-2 rounded-3">
+                                    <i class="fa-solid fa-magnifying-glass me-1"></i> Search Trains
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- App Action Grid -->
+                    <div class="row g-2 text-center mb-3">
+                        <div class="col-4"><a href="{{ url_for('user.chart_vacancy') }}" class="card p-2 border-0 shadow-xs text-decoration-none text-dark small"><i class="fa-solid fa-chair text-primary fa-lg mb-1"></i>Chart Vacancy</a></div>
+                        <div class="col-4"><a href="{{ url_for('eco.catering') }}" class="card p-2 border-0 shadow-xs text-decoration-none text-dark small"><i class="fa-solid fa-utensils text-warning fa-lg mb-1"></i>Food on Track</a></div>
+                        <div class="col-4"><a href="{{ url_for('eco.station_stays') }}" class="card p-2 border-0 shadow-xs text-decoration-none text-dark small"><i class="fa-solid fa-bed text-success fa-lg mb-1"></i>Rooms/Lounge</a></div>
+                        <div class="col-4"><a href="{{ url_for('eco.master_passengers') }}" class="card p-2 border-0 shadow-xs text-decoration-none text-dark small"><i class="fa-solid fa-users text-info fa-lg mb-1"></i>Master List</a></div>
+                        <div class="col-4"><a href="{{ url_for('eco.air_bus') }}" class="card p-2 border-0 shadow-xs text-decoration-none text-dark small"><i class="fa-solid fa-plane text-primary fa-lg mb-1"></i>Air &amp; Bus</a></div>
+                        <div class="col-4"><a href="{{ url_for('eco.rail_madad') }}" class="card p-2 border-0 shadow-xs text-decoration-none text-dark small"><i class="fa-solid fa-triangle-exclamation text-danger fa-lg mb-1"></i>Rail Madad</a></div>
+                    </div>
+
+                    {% if recent_bookings %}
+                    <div class="small fw-bold text-secondary mb-1">Recent Mobile E-Tickets:</div>
+                    {% for b in recent_bookings %}
+                        <a href="{{ url_for('user.ticket_detail', booking_id=b.id) }}" class="card p-2 mb-2 border text-decoration-none text-dark small">
+                            <div class="d-flex justify-content-between">
+                                <strong class="text-primary">PNR: {{ b.pnr }}</strong>
+                                <span class="badge bg-success">{{ b.status }}</span>
+                            </div>
+                            <div class="text-muted">{{ b.train.train_number }} &bull; {{ b.from_station.code }} &rarr; {{ b.to_station.code }} ({{ b.journey_date }})</div>
+                        </a>
+                    {% endfor %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

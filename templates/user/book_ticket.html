@@ -34,10 +34,10 @@
                 <span class="badge bg-warning text-dark fs-6 me-2">{{ train.train_number }}</span>
                 <h4 class="d-inline fw-bold text-white">{{ train.name }}</h4>
                 <div class="mt-2 small text-white-50">
-                    <strong>{{ from_st.name }} ({{ from_st.code }})</strong> 
-                    <i class="fa-solid fa-arrow-right mx-2 text-warning"></i> 
-                    <strong>{{ to_st.name }} ({{ to_st.code }})</strong> | 
-                    Date: <strong>{{ journey_date.strftime('%d-%b-%Y') }}</strong> | 
+                    <strong>{{ from_st.name }} ({{ from_st.code }})</strong>
+                    <i class="fa-solid fa-arrow-right mx-2 text-warning"></i>
+                    <strong>{{ to_st.name }} ({{ to_st.code }})</strong> |
+                    Date: <strong>{{ journey_date.strftime('%d-%b-%Y') }}</strong> |
                     Class: <span class="badge bg-light text-dark fw-bold">{{ travel_class }}</span> |
                     Quota: <span class="badge bg-warning text-dark fw-bold">{{ quota }}</span>
                 </div>
@@ -61,29 +61,31 @@
         <div class="row g-4">
             <!-- Passenger Form Column -->
             <div class="col-lg-8">
-                
+
                 <!-- Quota Selection Card -->
                 <div class="card shadow-sm border-0 rounded-3 mb-4 bg-white">
                     <div class="card-header bg-light py-3 border-bottom d-flex justify-content-between align-items-center">
-                        <h6 class="mb-0 fw-bold text-dark"><i class="fa-solid fa-layer-group me-2 text-primary"></i>Selected Quota</h6>
-                        {% if quota == 'TQ' %}
-                            <span class="badge bg-warning text-dark fw-bold"><i class="fa-solid fa-bolt me-1"></i> Tatkal Quota Rules Apply</span>
-                        {% endif %}
+                        <h6 class="mb-0 fw-bold text-dark"><i class="fa-solid fa-layer-group me-2 text-primary"></i>Ticket Type &amp; Quota</h6>
+                        <span class="badge bg-info-subtle text-dark border">Channel: {{ session.get('channel_mode', 'WEB') }}</span>
                     </div>
                     <div class="card-body p-3">
                         <div class="row align-items-center">
                             <div class="col-md-6">
                                 <select name="quota" id="quotaSelect" class="form-select">
-                                    <option value="GN" {% if quota == 'GN' %}selected{% endif %}>General Quota (GN)</option>
+                                    <option value="GN" {% if quota == 'GN' %}selected{% endif %}>Regular / General Quota (GN)</option>
                                     <option value="TQ" {% if quota == 'TQ' %}selected{% endif %}>Tatkal Quota (TQ) - 10:00 AM (Next Day)</option>
+                                    <option value="PT" {% if quota == 'PT' %}selected{% endif %}>Premium Tatkal (PT) - Dynamic Fare</option>
+                                    <option value="CB" {% if quota == 'CB' %}selected{% endif %}>Current Booking (CB) - Post Chart</option>
                                     <option value="LD" {% if quota == 'LD' %}selected{% endif %}>Ladies Quota (LD)</option>
                                     <option value="SS" {% if quota == 'SS' %}selected{% endif %}>Senior Citizen / Lower Berth (SS)</option>
                                 </select>
                             </div>
                             <div class="col-md-6 mt-2 mt-md-0">
                                 <small class="text-muted d-block" id="quotaNote">
-                                    {% if quota == 'TQ' %}
-                                        <span class="text-danger fw-semibold"><i class="fa-solid fa-triangle-exclamation me-1"></i>Tatkal opens daily at 10:00 AM for immediate next-day travel.</span>
+                                    {% if quota in ('TQ', 'PT') %}
+                                        <span class="text-danger fw-semibold"><i class="fa-solid fa-triangle-exclamation me-1"></i>Tatkal / PT opens daily at 10:00 AM for next-day travel.</span>
+                                    {% elif quota == 'CB' %}
+                                        <span class="text-primary fw-semibold">Current Booking allocates vacant berths post charting.</span>
                                     {% else %}
                                         Standard Advance Reservation Period (ARP) up to 14 days.
                                     {% endif %}
@@ -93,55 +95,95 @@
                     </div>
                 </div>
 
+                <!-- 1-Tap Master Passenger List Autofill (from MySQL) -->
+                <div class="card shadow-sm border-0 rounded-3 mb-4 bg-white border-start border-4 border-info">
+                    <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center border-bottom">
+                        <h6 class="mb-0 fw-bold text-dark"><i class="fa-solid fa-address-card me-2 text-info"></i>Master Passenger List (Fast Tatkal Autofill)</h6>
+                        <a href="{{ url_for('eco.master_passengers') }}" class="btn btn-xs btn-outline-primary py-0 px-2 small">Manage Saved Travelers</a>
+                    </div>
+                    <div class="card-body p-3">
+                        {% if master_passengers %}
+                            <div class="small text-muted mb-2">Click a saved traveler to populate/add passenger row in 1 tap:</div>
+                            <div class="d-flex flex-wrap gap-2">
+                                {% for mp in master_passengers %}
+                                    <button type="button" class="btn btn-sm btn-outline-info text-dark fw-semibold master-pax-chip"
+                                            data-name="{{ mp.name }}"
+                                            data-age="{{ mp.age }}"
+                                            data-gender="{{ mp.gender }}"
+                                            data-berth="{{ mp.berth_preference }}">
+                                        <i class="fa-solid fa-user-plus me-1 text-primary"></i>{{ mp.name }} ({{ mp.age }}/{{ mp.gender[:1] }} - {{ mp.berth_preference }})
+                                    </button>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="small text-muted">
+                                No saved travelers in your Master Passenger List yet.
+                                <a href="{{ url_for('eco.master_passengers') }}" class="fw-semibold text-primary">Add frequent travelers</a> for instant Tatkal checkouts.
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
                 <!-- Passenger Details Input Card -->
                 <div class="card shadow-sm border-0 rounded-3 mb-4 bg-white">
                     <div class="card-header bg-light d-flex justify-content-between align-items-center py-3 border-bottom">
                         <h5 class="mb-0 fw-bold text-dark">
-                            <i class="fa-solid fa-users me-2 text-primary"></i>Passenger Details
+                            <i class="fa-solid fa-users me-2 text-primary"></i>Passenger Details &amp; Berth / Seat Selection
                         </h5>
                         <span class="badge bg-secondary">Total: <span id="passengerCountDisplay">1</span> / 6 Max</span>
                     </div>
                     <div class="card-body p-4">
-                        
+
                         <p class="small text-muted mb-3">
                             <i class="fa-solid fa-circle-info text-primary me-1"></i>
-                            Senior citizens (Age 60+) are automatically prioritized for Lower berths. Please enter valid names as on Govt ID proof.
+                            Senior citizens (Age 60+) are automatically prioritized for Lower berths. Optional specific vacant seat can also be picked.
                         </p>
 
                         <!-- Dynamic Passenger Rows Container -->
                         <div id="passengerRows">
                             <div class="passenger-row card mb-3 border p-3 position-relative bg-light">
                                 <button type="button" class="btn-close position-absolute top-0 end-0 m-2 remove-passenger-btn" aria-label="Remove" style="display: none;"></button>
-                                <div class="row g-3">
+                                <div class="row g-2">
                                     <div class="col-md-1 align-self-center text-center">
-                                        <span class="badge bg-primary rounded-circle p-2">1</span>
+                                        <span class="badge bg-primary rounded-circle p-2 row-num-badge">1</span>
                                     </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label small fw-semibold text-muted">Full Name (As per Govt ID)</label>
-                                        <input type="text" name="p_name[]" class="form-control" placeholder="Passenger Name" value="{{ session.get('full_name', '') }}" required>
+                                    <div class="col-md-3">
+                                        <label class="form-label small fw-semibold text-muted">Full Name</label>
+                                        <input type="text" name="p_name[]" class="form-control form-control-sm" placeholder="Passenger Name" value="{{ session.get('full_name', '') }}" required>
                                     </div>
                                     <div class="col-md-2">
                                         <label class="form-label small fw-semibold text-muted">Age</label>
-                                        <input type="number" name="p_age[]" class="form-control passenger-age-input" min="1" max="120" value="32" required>
+                                        <input type="number" name="p_age[]" class="form-control form-control-sm passenger-age-input" min="1" max="120" value="32" required>
                                     </div>
                                     <div class="col-md-2">
                                         <label class="form-label small fw-semibold text-muted">Gender</label>
-                                        <select name="p_gender[]" class="form-select" required>
+                                        <select name="p_gender[]" class="form-select form-select-sm" required>
                                             <option value="Male">Male</option>
                                             <option value="Female">Female</option>
                                             <option value="Transgender">Transgender</option>
                                         </select>
                                     </div>
-                                    <div class="col-md-3">
-                                        <label class="form-label small fw-semibold text-muted">Berth Preference</label>
-                                        <select name="p_berth[]" class="form-select">
-                                            <option value="No Preference">No Preference</option>
-                                            <option value="Lower">Lower</option>
+                                    <div class="col-md-2">
+                                        <label class="form-label small fw-semibold text-muted">Berth Pref.</label>
+                                        <select name="p_berth[]" class="form-select form-select-sm">
+                                            <option value="No Preference">No Pref.</option>
+                                            <option value="Lower">Lower (Sr Priority)</option>
                                             <option value="Middle">Middle</option>
                                             <option value="Upper">Upper</option>
                                             <option value="Side Lower">Side Lower</option>
                                             <option value="Side Upper">Side Upper</option>
                                             <option value="Window">Window</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small fw-semibold text-muted">Seat # (Opt.)</label>
+                                        <select name="p_seat[]" class="form-select form-select-sm">
+                                            <option value="">Auto Best</option>
+                                            {% for vs in vacant_class_seats %}
+                                                <option value="{{ vs.seat_no }}" {% if preselected_seat and preselected_seat|int == vs.seat_no %}selected{% endif %}>
+                                                    {{ vs.coach_no }}-{{ vs.seat_no }} ({{ vs.berth_type[:5] }})
+                                                </option>
+                                            {% endfor %}
                                         </select>
                                     </div>
                                 </div>
@@ -154,30 +196,64 @@
                     </div>
                 </div>
 
-                <!-- Contact & IRCTC Travel Insurance Details -->
+                <!-- VIKALP (Alternate Train Accommodation) Option -->
+                <div class="card shadow-sm border-0 rounded-3 mb-4 bg-white">
+                    <div class="card-header bg-light py-3 border-bottom d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0 fw-bold text-dark"><i class="fa-solid fa-shuffle me-2 text-success"></i>VIKALP (Alternate Train Accommodation Scheme)</h6>
+                        <span class="badge bg-success-subtle text-success border border-success">₹0 Extra Cost</span>
+                    </div>
+                    <div class="card-body p-3">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="vikalpOpted" name="vikalp_opted" value="1" {% if avail.status == 'WL' %}checked{% endif %}>
+                            <label class="form-check-label small fw-semibold" for="vikalpOpted">
+                                Consider my Waitlisted ticket for automatic transfer to alternate trains on this same route at NO extra cost.
+                            </label>
+                        </div>
+                        {% if alternate_trains %}
+                            <div class="bg-light p-2 rounded border small mt-2">
+                                <div class="fw-semibold text-muted mb-1">Optional: Choose Preferred Alternate Trains on {{ from_st.code }} &rarr; {{ to_st.code }}:</div>
+                                <div class="row g-2">
+                                    {% for alt in alternate_trains[:4] %}
+                                        <div class="col-md-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="vikalp_trains" value="{{ alt.train.id }}" id="alt-{{ alt.train.id }}" checked>
+                                                <label class="form-check-label" for="alt-{{ alt.train.id }}">
+                                                    <strong>{{ alt.train.train_number }}</strong> {{ alt.train.name }} ({{ alt.src_route.departure_time }})
+                                                </label>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Contact & Optional ₹10 Lakh Travel Insurance -->
                 <div class="card shadow-sm border-0 rounded-3 mb-4 bg-white">
                     <div class="card-header bg-light py-3 border-bottom">
-                        <h6 class="mb-0 fw-bold text-dark"><i class="fa-solid fa-address-book me-2 text-primary"></i>Contact Details & Preferences</h6>
+                        <h6 class="mb-0 fw-bold text-dark"><i class="fa-solid fa-shield-heart me-2 text-primary"></i>Contact Details &amp; Travel Insurance (Up to ₹10 Lakh)</h6>
                     </div>
                     <div class="card-body p-4">
                         <div class="row g-3 mb-3">
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold text-muted">Mobile Number (SMS alerts will be sent here)</label>
+                                <label class="form-label small fw-semibold text-muted">Mobile Number (SMS &amp; Rail Madad Alerts)</label>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light">+91</span>
                                     <input type="tel" name="mobile_number" class="form-control" value="{{ session.get('phone', '9840123456') }}" maxlength="10">
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold text-muted">Email Address (E-Ticket / ERS will be sent here)</label>
-                                <input type="email" name="email_address" class="form-control" value="{{ session.get('email', 'passenger@irctc.co.in') }}">
+                                <label class="form-label small fw-semibold text-muted">Nominee Name (For ₹10 Lakh Insurance)</label>
+                                <input type="text" name="nominee_name" class="form-control" placeholder="Family Nominee Full Name" value="Legal Heir">
                             </div>
                         </div>
 
-                        <div class="form-check p-3 bg-light rounded-3 border">
+                        <div class="form-check p-3 bg-success-subtle rounded-3 border border-success">
                             <input class="form-check-input ms-0 me-2" type="checkbox" id="travelInsurance" name="travel_insurance" value="1" checked>
                             <label class="form-check-label small" for="travelInsurance">
-                                <strong>Travel Insurance (₹0.45 per passenger):</strong> I opt for Indian Railway Travel Insurance Policy as per IRCTC terms.
+                                <strong>Opt for Optional Travel Insurance (₹{{ "%.2f"|format(insurance_per_pax) }} per passenger):</strong>
+                                Accidental death &amp; disability coverage up to <strong>₹10,00,000 (₹10 Lakh)</strong> with policy issued immediately upon ticket confirmation.
                             </label>
                         </div>
                     </div>
@@ -192,7 +268,7 @@
                         <h5 class="mb-0 fw-bold"><i class="fa-solid fa-receipt me-2 text-warning"></i>Fare Summary</h5>
                     </div>
                     <div class="card-body p-4">
-                        
+
                         <div class="d-flex justify-content-between mb-2 small">
                             <span class="text-muted">Base Fare (Per Pax):</span>
                             <span class="fw-semibold">₹{{ "%.2f"|format(fare_info.base_fare) }}</span>
@@ -207,7 +283,7 @@
                         </div>
                         {% if fare_info.tatkal_surcharge > 0 %}
                             <div class="d-flex justify-content-between mb-2 small text-warning fw-bold">
-                                <span><i class="fa-solid fa-bolt me-1"></i> Tatkal Surcharge:</span>
+                                <span><i class="fa-solid fa-bolt me-1"></i> Tatkal / PT Surcharge:</span>
                                 <span>₹{{ "%.2f"|format(fare_info.tatkal_surcharge) }}</span>
                             </div>
                         {% endif %}
@@ -215,29 +291,30 @@
                             <span class="text-muted">GST:</span>
                             <span class="fw-semibold">₹{{ "%.2f"|format(fare_info.gst) }}</span>
                         </div>
+                        <div class="d-flex justify-content-between mb-2 small text-success">
+                            <span>Travel Insurance (Per Pax):</span>
+                            <span class="fw-semibold" id="insDisplay">₹{{ "%.2f"|format(insurance_per_pax) }}</span>
+                        </div>
 
                         <hr>
 
                         <div class="d-flex justify-content-between mb-2">
-                            <span class="fw-semibold text-secondary">Fare Per Person:</span>
+                            <span class="fw-semibold text-secondary">Ticket Fare Per Person:</span>
                             <span class="fw-bold text-dark fs-5">₹<span id="farePerPax">{{ "%.2f"|format(fare_info.total_per_passenger) }}</span></span>
                         </div>
 
                         <div class="d-flex justify-content-between mb-3 text-success">
-                            <span class="fw-bold">Total Payable:</span>
-                            <span class="fw-bold fs-4">₹<span id="totalPayableDisplay">{{ "%.2f"|format(fare_info.total_per_passenger) }}</span></span>
+                            <span class="fw-bold">Estimated Payable:</span>
+                            <span class="fw-bold fs-4">₹<span id="totalPayableDisplay">{{ "%.2f"|format(fare_info.total_per_passenger + insurance_per_pax) }}</span></span>
                         </div>
 
                         <button type="submit" class="btn btn-irctc-orange btn-lg w-100 py-3 shadow">
-                            Proceed to Review & Pay <i class="fa-solid fa-arrow-right ms-2"></i>
+                            Proceed to Review &amp; Pay <i class="fa-solid fa-arrow-right ms-2"></i>
                         </button>
 
                         <div class="text-center mt-3">
                             <small class="text-muted d-block" style="font-size: 0.75rem;">
-                                <i class="fa-solid fa-lock text-success me-1"></i> SSL 256-bit Secure Gateway
-                            </small>
-                            <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
-                                Booking transaction will be retained in history for 5 days.
+                                <i class="fa-solid fa-wallet text-success me-1"></i> Zero PG Fee on e-Wallet &amp; UPI AutoPay
                             </small>
                         </div>
 
@@ -256,18 +333,20 @@
         const addBtn = document.getElementById('addPassengerBtn');
         const countDisplay = document.getElementById('passengerCountDisplay');
         const totalPayableDisplay = document.getElementById('totalPayableDisplay');
+        const insCheckbox = document.getElementById('travelInsurance');
         const farePerPax = parseFloat("{{ fare_info.total_per_passenger }}");
+        const insPerPax = parseFloat("{{ insurance_per_pax }}");
         const maxPassengers = 6;
 
         function updatePassengerState() {
             const rows = passengerRowsContainer.querySelectorAll('.passenger-row');
             countDisplay.innerText = rows.length;
-
-            const total = (rows.length * farePerPax).toFixed(2);
+            const insRate = (insCheckbox && insCheckbox.checked) ? insPerPax : 0.0;
+            const total = (rows.length * (farePerPax + insRate)).toFixed(2);
             totalPayableDisplay.innerText = total;
 
             rows.forEach((row, idx) => {
-                const badge = row.querySelector('.badge');
+                const badge = row.querySelector('.row-num-badge');
                 if (badge) badge.innerText = idx + 1;
                 const removeBtn = row.querySelector('.remove-passenger-btn');
                 if (removeBtn) {
@@ -284,20 +363,46 @@
             }
         }
 
-        addBtn.addEventListener('click', function() {
+        function createPassengerRow(nameVal='', ageVal='30', genderVal='Male', berthVal='No Preference') {
             const rows = passengerRowsContainer.querySelectorAll('.passenger-row');
-            if (rows.length >= maxPassengers) return;
-
-            const firstRow = rows[0];
-            const newRow = firstRow.cloneNode(true);
-            const inputs = newRow.querySelectorAll('input');
-            inputs.forEach(input => {
-                if (input.name === 'p_name[]') input.value = '';
-                if (input.name === 'p_age[]') input.value = '30';
-            });
+            if (rows.length >= maxPassengers) return null;
+            const newRow = rows[0].cloneNode(true);
+            newRow.querySelector('input[name="p_name[]"]').value = nameVal;
+            newRow.querySelector('input[name="p_age[]"]').value = ageVal;
+            newRow.querySelector('select[name="p_gender[]"]').value = genderVal;
+            newRow.querySelector('select[name="p_berth[]"]').value = berthVal;
+            const seatSel = newRow.querySelector('select[name="p_seat[]"]');
+            if (seatSel) seatSel.value = '';
             passengerRowsContainer.appendChild(newRow);
             attachRemoveHandlers();
             updatePassengerState();
+            return newRow;
+        }
+
+        addBtn.addEventListener('click', () => createPassengerRow());
+        if (insCheckbox) insCheckbox.addEventListener('change', updatePassengerState);
+
+        // Master Passenger 1-Tap Autofill Chips
+        document.querySelectorAll('.master-pax-chip').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const mpName = this.dataset.name;
+                const mpAge = this.dataset.age;
+                const mpGender = this.dataset.gender;
+                const mpBerth = this.dataset.berth;
+
+                // Fill first empty row if blank, else append a new row
+                const firstRow = passengerRowsContainer.querySelector('.passenger-row');
+                const firstName = firstRow.querySelector('input[name="p_name[]"]');
+                if (!firstName.value.trim()) {
+                    firstName.value = mpName;
+                    firstRow.querySelector('input[name="p_age[]"]').value = mpAge;
+                    firstRow.querySelector('select[name="p_gender[]"]').value = mpGender;
+                    firstRow.querySelector('select[name="p_berth[]"]').value = mpBerth;
+                    updatePassengerState();
+                } else {
+                    createPassengerRow(mpName, mpAge, mpGender, mpBerth);
+                }
+            });
         });
 
         function attachRemoveHandlers() {
