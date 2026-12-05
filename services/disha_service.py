@@ -234,6 +234,6 @@ def get_disha_history(user_id=None, session_token=None, limit=15):
             'intent': l.detected_intent,
             'links': payload.get('links', []),
             'cards': payload.get('cards', []),
-            'time': l.created_at.strftime('%H:%M')
+            'time': l.created_at.strftime('%H:%M') if l.created_at else '--:--'
         })
     return history

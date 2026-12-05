@@ -178,7 +178,11 @@ def verify_pnr_for_catering(pnr):
 
 
 def get_catering_catalog(category=None, station_id=None, search_q=None):
-    query = CateringOutlet.query.filter_by(is_active=True)
+    query = CateringOutlet.query.filter_by(is_active=True).options(
+        db.selectinload(CateringOutlet.menu_items),
+        db.joinedload(CateringOutlet.station),
+        db.joinedload(CateringOutlet.train)
+    )
     if category:
         query = query.filter_by(category=category)
     if station_id:
@@ -188,7 +192,7 @@ def get_catering_catalog(category=None, station_id=None, search_q=None):
             (CateringOutlet.name.ilike(f"%{search_q}%")) |
             (CateringOutlet.cuisine_type.ilike(f"%{search_q}%"))
         )
-    return query.order_by(CateringOutlet.rating.desc()).all()
+    return query.order_by(CateringOutlet.id.asc()).limit(40).all()
 
 
 def place_catering_order(user_id, outlet_id, item_quantities, pnr=None, delivery_station_id=None, coach_seat=None, payment_method='EWALLET'):
@@ -260,12 +264,12 @@ def place_catering_order(user_id, outlet_id, item_quantities, pnr=None, delivery
 # ==============================================================================
 
 def get_station_facilities(station_id=None, facility_type=None):
-    query = StationFacility.query.filter_by(is_active=True)
+    query = StationFacility.query.filter_by(is_active=True).options(db.joinedload(StationFacility.station))
     if station_id:
         query = query.filter_by(station_id=int(station_id))
     if facility_type:
         query = query.filter_by(facility_type=facility_type)
-    return query.order_by(StationFacility.station_id, StationFacility.hourly_rate).all()
+    return query.order_by(StationFacility.id.asc()).limit(40).all()
 
 
 def book_station_facility(user_id, facility_id, pnr, duration_type, duration_hours, check_in_dt, guests_count=1, payment_method='UPI'):
@@ -349,7 +353,7 @@ def search_transport_services(mode=None, origin=None, destination=None):
             (TransportService.destination_city.ilike(f"%{destination}%")) |
             (TransportService.destination_code.ilike(f"%{destination}%"))
         )
-    return query.order_by(TransportService.base_fare).all()
+    return query.order_by(TransportService.id.asc()).limit(40).all()
 
 
 def book_transport_service(user_id, service_id, travel_date, passenger_name, passenger_age, passenger_gender, seats_booked=1, payment_method='UPI'):
@@ -396,7 +400,7 @@ def search_hotels(city=None, tier=None):
         query = query.filter(Hotel.city.ilike(f"%{city}%"))
     if tier:
         query = query.filter_by(tier=tier)
-    return query.order_by(Hotel.price_per_night).all()
+    return query.order_by(Hotel.id.asc()).limit(40).all()
 
 
 def book_hotel(user_id, hotel_id, check_in_date, check_out_date, rooms_count, guests_count, guest_name, payment_method='UPI'):
@@ -439,7 +443,7 @@ def get_tour_packages(category=None):
     query = TourPackage.query.filter_by(is_active=True)
     if category:
         query = query.filter_by(category=category)
-    return query.order_by(TourPackage.category, TourPackage.price_per_person).all()
+    return query.order_by(TourPackage.id.asc()).limit(40).all()
 
 
 def book_tour_package(user_id, package_id, travelers_count, lead_passenger_name, cabin_or_tier='Deluxe Comfort', payment_method='UPI'):

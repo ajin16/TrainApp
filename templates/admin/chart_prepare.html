@@ -226,7 +226,7 @@
                         <tbody>
                             {% for log in chart_logs %}
                                 <tr>
-                                    <td>{{ log.prepared_at.strftime('%d-%b-%Y %H:%M') }}</td>
+                                    <td>{{ log.prepared_at.strftime('%d-%b-%Y %H:%M') if log.prepared_at else '--' }}</td>
                                     <td>
                                         <span class="badge bg-dark text-warning me-1">{{ log.train.train_number }}</span>
                                         <strong>{{ log.train.name }}</strong>

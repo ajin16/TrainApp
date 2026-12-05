@@ -35,15 +35,18 @@ def dashboard():
     # 1. Trigger automated 8-hour chart check on dashboard load
     auto_result = check_and_auto_prepare_charts(hours_before=AUTO_CHART_HOURS_BEFORE)
 
-    # 2. Key system analytics
+    # 2. Key system analytics (computed via aggregate SQL queries)
     total_trains = Train.query.filter_by(is_active=True).count()
     total_stations = Station.query.count()
     total_users = User.query.filter_by(role='user').count()
     total_bookings = Booking.query.count()
-    
-    all_bookings = Booking.query.all()
-    total_revenue = sum(b.total_fare for b in all_bookings if b.status != 'CANCELLED')
-    
+
+    total_revenue = float(
+        db.session.query(db.func.coalesce(db.func.sum(Booking.total_fare), 0.0))
+        .filter(Booking.status != 'CANCELLED')
+        .scalar() or 0.0
+    )
+
     total_cnf = Passenger.query.filter_by(current_status='CNF', is_cancelled=False).count()
     total_rac = Passenger.query.filter_by(current_status='RAC', is_cancelled=False).count()
     total_wl = Passenger.query.filter_by(current_status='WL', is_cancelled=False).count()
@@ -55,8 +58,18 @@ def dashboard():
     upcoming_schedules = get_upcoming_train_chart_statuses(hours_before=AUTO_CHART_HOURS_BEFORE, lookahead_days=2)
     due_for_charting_count = sum(1 for s in upcoming_schedules if s['status_code'] == 'DUE_NOW')
 
-    recent_bookings = Booking.query.order_by(Booking.booking_time.desc()).limit(8).all()
-    recent_chart_logs = ChartLog.query.order_by(ChartLog.prepared_at.desc()).limit(5).all()
+    recent_bookings = (
+        Booking.query.options(db.joinedload(Booking.train), db.joinedload(Booking.user))
+        .order_by(Booking.booking_time.desc())
+        .limit(8)
+        .all()
+    )
+    recent_chart_logs = (
+        ChartLog.query.options(db.joinedload(ChartLog.train))
+        .order_by(ChartLog.prepared_at.desc())
+        .limit(5)
+        .all()
+    )
 
     return render_template(
         'admin/dashboard.html',
@@ -106,7 +119,15 @@ def trigger_auto_chart():
 @admin_bp.route('/chart', methods=['GET', 'POST'])
 @admin_required
 def chart_prepare():
-    trains = Train.query.filter_by(is_active=True).order_by(Train.train_number).all()
+    trains = (
+        Train.query.filter(
+            Train.is_active == True,
+            Train.source_station_id != Train.destination_station_id
+        )
+        .options(db.joinedload(Train.source_station), db.joinedload(Train.destination_station))
+        .order_by(Train.train_number)
+        .all()
+    )
     report = None
 
     # Run check for upcoming trains
@@ -222,10 +243,14 @@ def trains():
         return redirect(url_for('admin.train_detail', train_id=train.id))
 
     search_q = request.args.get('q', '').strip()
-    query = Train.query
+    query = Train.query.options(
+        db.selectinload(Train.routes),
+        db.joinedload(Train.source_station),
+        db.joinedload(Train.destination_station)
+    )
     if search_q:
         query = query.filter((Train.train_number.like(f"%{search_q}%")) | (Train.name.ilike(f"%{search_q}%")))
-    all_trains = query.order_by(Train.train_number).all()
+    all_trains = query.order_by(Train.id.asc()).limit(150).all()
 
     return render_template('admin/trains.html', trains=all_trains, stations=stations, search_q=search_q)
 
@@ -300,7 +325,13 @@ def bookings_list():
     status_filter = request.args.get('status', '').strip()
     class_filter = request.args.get('travel_class', '').strip()
 
-    query = Booking.query.order_by(Booking.booking_time.desc())
+    query = Booking.query.options(
+        db.joinedload(Booking.train),
+        db.joinedload(Booking.user),
+        db.joinedload(Booking.from_station),
+        db.joinedload(Booking.to_station),
+        db.selectinload(Booking.passengers)
+    ).order_by(Booking.booking_time.desc())
     if pnr_query:
         query = query.filter(Booking.pnr.like(f"%{pnr_query}%"))
     if status_filter:
@@ -308,7 +339,7 @@ def bookings_list():
     if class_filter:
         query = query.filter_by(travel_class=class_filter)
 
-    bookings = query.all()
+    bookings = query.limit(150).all()
     return render_template(
         'admin/bookings_list.html',
         bookings=bookings,
@@ -384,14 +415,22 @@ def users_list():
             (User.phone.like(f"%{search_q}%"))
         )
 
-    users = query.order_by(User.created_at.desc()).all()
-    user_data = []
-    for u in users:
-        booking_count = Booking.query.filter_by(user_id=u.id).count()
-        user_data.append({
-            'user': u,
-            'booking_count': booking_count
-        })
+    users = query.order_by(User.id.asc()).limit(150).all()
+    user_ids = [u.id for u in users]
+    counts_map = {}
+    if user_ids:
+        rows = (
+            db.session.query(Booking.user_id, db.func.count(Booking.id))
+            .filter(Booking.user_id.in_(user_ids))
+            .group_by(Booking.user_id)
+            .all()
+        )
+        counts_map = {uid: cnt for uid, cnt in rows}
+
+    user_data = [
+        {'user': u, 'booking_count': counts_map.get(u.id, 0)}
+        for u in users
+    ]
 
     return render_template(
         'admin/users.html',

@@ -75,7 +75,7 @@
                         {% for lt in account.transactions %}
                         <tr>
                             <td class="fw-bold">{{ lt.tx_ref }}</td>
-                            <td>{{ lt.created_at.strftime('%d-%b-%Y %H:%M') }}</td>
+                            <td>{{ lt.created_at.strftime('%d-%b-%Y %H:%M') if lt.created_at else '--' }}</td>
                             <td>{{ lt.description }}</td>
                             <td><span class="badge bg-secondary">{{ lt.tx_type }}</span></td>
                             <td class="text-end fw-bold {{ 'text-success' if lt.points >= 0 else 'text-danger' }}">{{ lt.points }}</td>

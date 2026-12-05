@@ -31,7 +31,7 @@
             </div>
             <h5 class="text-secondary fw-semibold mb-1">OFFICIAL PASSENGER RESERVATION CHART</h5>
             <small class="text-muted">
-                Centre for Railway Information Systems (CRIS) | Prepared: <strong>{{ data.prepared_at.strftime('%d-%b-%Y %H:%M:%S') }} IST</strong>
+                Centre for Railway Information Systems (CRIS) | Prepared: <strong>{{ data.prepared_at.strftime('%d-%b-%Y %H:%M:%S') if data.prepared_at else '--' }} IST</strong>
             </small>
         </div>
 
@@ -43,7 +43,7 @@
             </div>
             <div class="col-md-3">
                 <small class="text-muted d-block text-uppercase">Journey Route</small>
-                <strong class="fs-6 text-primary">{{ data.train.source_station.name }} ({{ data.train.source_station.code }}) $\rightarrow$ {{ data.train.destination_station.name }} ({{ data.train.destination_station.code }})</strong>
+                <strong class="fs-6 text-primary">{{ data.train.source_station.name }} ({{ data.train.source_station.code }}) &rarr; {{ data.train.destination_station.name }} ({{ data.train.destination_station.code }})</strong>
             </div>
             <div class="col-md-3">
                 <small class="text-muted d-block text-uppercase">Date of Journey</small>

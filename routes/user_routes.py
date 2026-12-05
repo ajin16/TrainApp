@@ -129,7 +129,15 @@ def search():
 @user_bp.route('/chart-vacancy', methods=['GET'])
 def chart_vacancy():
     """Live Chart Vacancy & Berth Selection Portal (fetches vacant berths from MySQL)."""
-    trains = Train.query.filter_by(is_active=True).order_by(Train.train_number).all()
+    trains = (
+        Train.query.filter(
+            Train.is_active == True,
+            Train.source_station_id != Train.destination_station_id
+        )
+        .options(db.joinedload(Train.source_station), db.joinedload(Train.destination_station))
+        .order_by(Train.train_number)
+        .all()
+    )
     train_id = request.args.get('train_id', type=int)
     j_date_str = request.args.get('journey_date', date.today().strftime('%Y-%m-%d'))
     only_lower = request.args.get('only_lower', '0') == '1'
@@ -544,7 +552,15 @@ def train_schedule(train_number=None):
     schedule_details = []
     error_msg = None
 
-    all_trains = Train.query.filter_by(is_active=True).order_by(Train.train_number).all()
+    all_trains = (
+        Train.query.filter(
+            Train.is_active == True,
+            Train.source_station_id != Train.destination_station_id
+        )
+        .options(db.joinedload(Train.source_station), db.joinedload(Train.destination_station))
+        .order_by(Train.train_number)
+        .all()
+    )
 
     if query_num:
         selected_train = Train.query.filter(

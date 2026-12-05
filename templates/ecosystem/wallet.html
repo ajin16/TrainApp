@@ -99,7 +99,7 @@
                         {% for tx in transactions %}
                         <tr>
                             <td class="fw-semibold">{{ tx.tx_ref }}</td>
-                            <td>{{ tx.created_at.strftime('%d-%b-%Y %H:%M') }}</td>
+                            <td>{{ tx.created_at.strftime('%d-%b-%Y %H:%M') if tx.created_at else '--' }}</td>
                             <td>{{ tx.description }}</td>
                             <td>{{ tx.reference_pnr or '--' }}</td>
                             <td>

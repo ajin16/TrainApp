@@ -292,10 +292,29 @@ def check_and_auto_prepare_charts(hours_before=AUTO_CHART_HOURS_BEFORE, now=None
         now.date() + timedelta(days=2)
     ]
 
-    active_trains = Train.query.filter_by(is_active=True).all()
+    # Single bulk query for already-charted (train_id, journey_date) pairs
+    existing_pairs = set(
+        db.session.query(ChartLog.train_id, ChartLog.journey_date).filter(
+            ChartLog.journey_date.in_(candidate_dates)
+        ).all()
+    )
+
+    # Only scan active trains that have distinct origin/destination and loaded stops
+    active_trains = (
+        Train.query.filter(
+            Train.is_active == True,
+            Train.source_station_id != Train.destination_station_id
+        )
+        .options(db.selectinload(Train.routes))
+        .all()
+    )
 
     for train in active_trains:
+        if len(train.routes) < 2:
+            continue
         for j_date in candidate_dates:
+            if (train.id, j_date) in existing_pairs:
+                continue
             day_name = j_date.strftime('%a')
             operates = (
                 'Daily' in (train.operating_days or '') or
@@ -314,17 +333,16 @@ def check_and_auto_prepare_charts(hours_before=AUTO_CHART_HOURS_BEFORE, now=None
             diff_hours = (scheduled_departure_dt - now).total_seconds() / 3600.0
 
             if diff_hours <= hours_before and diff_hours >= -48.0:
-                existing = ChartLog.query.filter_by(train_id=train.id, journey_date=j_date).first()
-                if not existing:
-                    success, msg, report = prepare_reservation_chart(
-                        train.id,
-                        j_date,
-                        trigger_type=f'AUTO_{hours_before}H'
-                    )
-                    if success and report:
-                        report['scheduled_departure'] = scheduled_departure_dt.strftime('%d-%b-%Y %H:%M')
-                        report['hours_before_departure'] = round(diff_hours, 1)
-                        charts_created.append(report)
+                success, msg, report = prepare_reservation_chart(
+                    train.id,
+                    j_date,
+                    trigger_type=f'AUTO_{hours_before}H'
+                )
+                if success and report:
+                    existing_pairs.add((train.id, j_date))
+                    report['scheduled_departure'] = scheduled_departure_dt.strftime('%d-%b-%Y %H:%M')
+                    report['hours_before_departure'] = round(diff_hours, 1)
+                    charts_created.append(report)
 
     return {
         'checked_at': now,
@@ -335,17 +353,62 @@ def check_and_auto_prepare_charts(hours_before=AUTO_CHART_HOURS_BEFORE, now=None
 
 
 def get_upcoming_train_chart_statuses(hours_before=AUTO_CHART_HOURS_BEFORE, lookahead_days=2, now=None):
-    """Build live monitoring list of upcoming train runs with 8-hour auto-charting status."""
+    """Build live monitoring list of upcoming train runs with 8-hour auto-charting status (bulk SQL optimized)."""
     if now is None:
         now = datetime.now()
 
     today = now.date()
     dates_to_check = [today + timedelta(days=i) for i in range(lookahead_days + 1)]
 
-    active_trains = Train.query.filter_by(is_active=True).order_by(Train.train_number).all()
+    # Bulk-load active trains with valid routes
+    active_trains = (
+        Train.query.filter(
+            Train.is_active == True,
+            Train.source_station_id != Train.destination_station_id
+        )
+        .options(
+            db.selectinload(Train.routes),
+            db.joinedload(Train.source_station),
+            db.joinedload(Train.destination_station)
+        )
+        .order_by(Train.train_number)
+        .all()
+    )
+
+    # Bulk-load existing ChartLogs for dates_to_check
+    chart_logs_map = {
+        (cl.train_id, cl.journey_date): cl
+        for cl in ChartLog.query.filter(ChartLog.journey_date.in_(dates_to_check)).all()
+    }
+
+    # Bulk-aggregate CNF / RAC / WL counts per (train_id, journey_date) in 1 query
+    pax_rows = (
+        db.session.query(
+            Booking.train_id,
+            Booking.journey_date,
+            Passenger.current_status,
+            db.func.count(Passenger.id)
+        )
+        .join(Passenger, Passenger.booking_id == Booking.id)
+        .filter(
+            Booking.journey_date.in_(dates_to_check),
+            Passenger.is_cancelled == False
+        )
+        .group_by(Booking.train_id, Booking.journey_date, Passenger.current_status)
+        .all()
+    )
+    pax_counts = {}
+    for tid, jd, st, cnt in pax_rows:
+        entry = pax_counts.setdefault((tid, jd), {'CNF': 0, 'RAC': 0, 'WL': 0, 'TOTAL': 0})
+        if st in entry:
+            entry[st] += cnt
+        entry['TOTAL'] += cnt
+
     schedules = []
 
     for train in active_trains:
+        if len(train.routes) < 2:
+            continue
         for j_date in dates_to_check:
             day_name = j_date.strftime('%a')
             operates = (
@@ -365,12 +428,12 @@ def get_upcoming_train_chart_statuses(hours_before=AUTO_CHART_HOURS_BEFORE, look
             time_until_dep_seconds = (scheduled_departure_dt - now).total_seconds()
             time_until_dep_hours = time_until_dep_seconds / 3600.0
 
-            chart_log = ChartLog.query.filter_by(train_id=train.id, journey_date=j_date).first()
-            bookings = Booking.query.filter_by(train_id=train.id, journey_date=j_date).all()
-            active_passengers = [p for b in bookings for p in b.passengers if not p.is_cancelled]
-            cnf_count = sum(1 for p in active_passengers if p.current_status == 'CNF')
-            rac_count = sum(1 for p in active_passengers if p.current_status == 'RAC')
-            wl_count = sum(1 for p in active_passengers if p.current_status == 'WL')
+            chart_log = chart_logs_map.get((train.id, j_date))
+            counts = pax_counts.get((train.id, j_date), {'CNF': 0, 'RAC': 0, 'WL': 0, 'TOTAL': 0})
+            cnf_count = counts['CNF']
+            rac_count = counts['RAC']
+            wl_count = counts['WL']
+            total_pax = counts['TOTAL']
 
             if chart_log:
                 status_code = 'CHARTED'
@@ -421,7 +484,7 @@ def get_upcoming_train_chart_statuses(hours_before=AUTO_CHART_HOURS_BEFORE, look
                 'cnf_count': cnf_count,
                 'rac_count': rac_count,
                 'wl_count': wl_count,
-                'total_passengers': len(active_passengers)
+                'total_passengers': total_pax
             })
 
     schedules.sort(key=lambda s: s['scheduled_departure_dt'])

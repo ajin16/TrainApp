@@ -20,8 +20,18 @@ def _refresh_cache_if_needed():
     if now - _lang_cache['time'] < CACHE_TTL_SEC and _lang_cache['langs']:
         return
     try:
-        langs = Language.query.filter_by(is_active=True).order_by(Language.display_order).all()
-        rows = UiTranslation.query.all()
+        # Exclude synthetic placeholder codes without real UI translations so selector stays usable
+        langs = (
+            Language.query.filter(
+                Language.is_active == True,
+                ~Language.code.like('l0%'),
+                ~Language.code.like('l1%')
+            )
+            .order_by(Language.display_order)
+            .limit(20)
+            .all()
+        )
+        rows = UiTranslation.query.filter(~UiTranslation.trans_key.like('trans_key_%')).all()
         trans_map = {}
         for r in rows:
             trans_map.setdefault(r.language_code, {})[r.trans_key] = r.trans_value

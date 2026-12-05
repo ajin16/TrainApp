@@ -402,7 +402,22 @@ def search_trains(from_station_code, to_station_code, journey_date, quota='GN'):
         return [], from_st, to_st
 
     results = []
-    trains = Train.query.filter_by(is_active=True).options(
+    # Pre-filter matching train_ids directly in SQL via RouteStation self-join
+    rs_from = db.aliased(RouteStation)
+    rs_to = db.aliased(RouteStation)
+    matching_ids = [
+        row[0] for row in db.session.query(rs_from.train_id)
+        .join(rs_to, rs_from.train_id == rs_to.train_id)
+        .filter(
+            rs_from.station_id == from_st.id,
+            rs_to.station_id == to_st.id,
+            rs_from.stop_number < rs_to.stop_number
+        ).distinct().all()
+    ]
+    if not matching_ids:
+        return [], from_st, to_st
+
+    trains = Train.query.filter(Train.is_active == True, Train.id.in_(matching_ids)).options(
         db.joinedload(Train.routes).joinedload(RouteStation.station),
         db.joinedload(Train.configs),
         db.joinedload(Train.source_station),
