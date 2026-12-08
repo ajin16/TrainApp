@@ -9,11 +9,11 @@ Idempotent MySQL Seeder for IRCTC Ecosystem Features:
 - Tour Packages, Bharat Gaurav Pilgrimage Trains & Luxury Heritage Trains (Maharajas' Express, Golden Chariot)
 - IRCTC Co-Branded Credit Card Catalog, Loyalty Accounts & Rail Madad Records
 """
-from datetime import date, timedelta
+from datetime import datetime, date, timedelta, time
 from models import (
     db, User, Station, Train, Booking, Language, UiTranslation, MasterPassenger,
-    Wallet, WalletTransaction, AutopayMandate, CateringOutlet, MenuItem,
-    StationFacility, TransportService, Hotel, TourPackage, CreditCardProduct,
+    Wallet, WalletTransaction, AutopayMandate, CateringOutlet, MenuItem, CateringOrder, CateringOrderItem,
+    StationFacility, FacilityBooking, TransportService, Hotel, TourPackage, CreditCardProduct,
     UserLoyaltyAccount, LoyaltyTransaction, RailMadadComplaint, VikalpSelection, InsurancePolicy
 )
 
@@ -298,7 +298,12 @@ def seed_ecosystem_data():
     first_card = CreditCardProduct.query.first()
 
     # 3. Seed Wallets, UPI AutoPay Mandates, Master Passengers & Loyalty Accounts for Demo Users
-    for uname, bal in [('anand', 4500.0), ('karthik', 3200.0), ('lakshmi', 2800.0), ('passenger', 5000.0), ('priya', 1800.0)]:
+    demo_wallet_specs = [
+        ('anand', 4500.0), ('karthik', 3200.0), ('lakshmi', 2800.0),
+        ('passenger', 5000.0), ('priya', 1800.0), ('suresh', 2400.0),
+        ('divya', 3100.0), ('venkat', 2900.0), ('meena', 3500.0),
+    ]
+    for uname, bal in demo_wallet_specs:
         u = users_by_name.get(uname)
         if not u:
             continue
@@ -364,19 +369,19 @@ def seed_ecosystem_data():
                 ('4-Piece Malligai Idli & 4 Chutneys', 'Soft steamed idlis with Podi and Ghee', 110.0, 'Veg', 'Breakfast'),
                 ('Madurai Jigarthanda Classic', 'Signature chilled Madurai dessert beverage', 85.0, 'Beverage', 'Snacks'),
             ]),
-            ("Haldiram's Rail Express", 'E_CATERING', st_id('NDLS'), None, 'FSSAI-13318001002391', 'North Indian & Jain Meals', 4.7, 120.0, 0.0, [
+            ("MTR 1924 Express on Track", 'E_CATERING', st_id('SBC'), None, 'FSSAI-11220331002391', 'Karnataka Heritage & Jain Meals', 4.8, 120.0, 0.0, [
+                ('MTR Special Rava Idli & Masala Dosa', 'Authentic Bengaluru style tiffin with sambar & coconut chutney', 165.0, 'Veg', 'Breakfast'),
                 ('Shudh Jain Navratan Thali', 'No onion, no garlic special sattvic meal box', 240.0, 'Jain', 'Thali'),
-                ('Rajma Chawal Bowl & Boondi Raita', 'Steamed basmati rice with homestyle rajma curry', 160.0, 'Veg', 'Combo'),
             ]),
             ('Paragon Express Biryani Hub', 'E_CATERING', st_id('ERS'), None, 'FSSAI-11320007001920', 'Kerala & Malabar', 4.8, 130.0, 0.0, [
                 ('Malabar Chicken Dum Biryani', 'Served with Raita & Date Pickle', 245.0, 'Non-Veg', 'Combo'),
                 ('Kerala Parotta & Veg Kurma', '3 flaky parottas with mixed veg kurma', 140.0, 'Veg', 'Combo'),
             ]),
-            ('Vande Bharat Executive Onboard Kitchen', 'ONBOARD_PANTRY', None, tr_id('20607') or tr_id('20633'), 'FSSAI-10019011004501', 'Standardized Premium Train Meals', 4.7, 100.0, 0.0, [
+            ('Vande Bharat Executive Onboard Kitchen', 'ONBOARD_PANTRY', None, tr_id('20607') or tr_id('20631') or tr_id('20643'), 'FSSAI-10019011004501', 'Standardized Premium Train Meals', 4.7, 100.0, 0.0, [
                 ('Vande Bharat Executive Breakfast Box', 'Veg Cutlet, Bread, Butter, Fruit Juice & Tea/Coffee', 155.0, 'Veg', 'Breakfast'),
                 ('Vande Bharat Standard Evening Dinner', '2 Parathas, Dal Makhani, Paneer Curry, Rice & Gulab Jamun', 245.0, 'Veg', 'Thali'),
             ]),
-            ('Kovai / Rajdhani Base Kitchen Pantry', 'ONBOARD_PANTRY', None, tr_id('12675'), 'FSSAI-10020012007788', 'IRCTC Base Kitchen Standardized', 4.5, 80.0, 0.0, [
+            ('Kovai / Kerala Base Kitchen Pantry', 'ONBOARD_PANTRY', None, tr_id('12675'), 'FSSAI-10020012007788', 'IRCTC Base Kitchen Standardized', 4.5, 80.0, 0.0, [
                 ('Standard IRCTC Veg Thali', '2 Roti, Rice, Dal, Seasonal Veg, Pickle', 120.0, 'Veg', 'Thali'),
                 ('Egg Biryani Casserole', 'Hygienic foil-sealed heated meal box', 150.0, 'Non-Veg', 'Combo'),
             ]),
@@ -392,6 +397,10 @@ def seed_ecosystem_data():
                 ('Rail Neer 1 Litre Chilled Bottle', 'Official IRCTC BIS certified drinking water', 15.0, 'Beverage', 'Water'),
                 ('Rail Neer 500ml Pocket Pack', 'Hygienically sealed 500ml water bottle', 10.0, 'Beverage', 'Water'),
                 ('Rail Neer 6x1L Family Carton', 'Bulk hydration pack for group rail travel', 90.0, 'Beverage', 'Water'),
+            ]),
+            ('Thiruvananthapuram Rail Food Plaza', 'FOOD_PLAZA', st_id('TVC'), None, 'FSSAI-11319002003344', 'Kerala & South Indian Meals', 4.6, 60.0, 0.0, [
+                ('Kerala Appam & Veg Stew', 'Soft lace hoppers with creamy coconut stew', 115.0, 'Veg', 'Breakfast'),
+                ('Malabar Veg Sadhya Mini Pack', 'Matta rice, parippu, avial, thoran & payasam', 160.0, 'Veg', 'Thali'),
             ]),
         ]
         for o_name, cat, s_id, t_id, fssai, cuisine, rating, min_ord, fee, items in outlets_spec:
@@ -415,11 +424,13 @@ def seed_ecosystem_data():
             (st_id('MAS'), 'RETIRING_ROOM', 'Chennai Central Deluxe AC Retiring Room', 'AC Double Bed Room', 180.0, 1400.0, 3, 12, 'Split AC, Attached Bathroom, TV, Fresh Linen, 24h Security'),
             (st_id('MAS'), 'DORMITORY', 'Chennai Central AC Dormitory Bunk Beds', 'AC Dormitory Bed', 70.0, 450.0, 3, 24, 'AC Hall, Individual Locker, Charging Socket, Common Bath'),
             (st_id('MAS'), 'EXECUTIVE_LOUNGE', 'IRCTC Airport-Style Executive Lounge (MAS Concourse)', 'Premium Lounge Access', 199.0, 999.0, 2, 40, 'High-Speed Wi-Fi, Recliners, Unlimited Buffet Meals, Wash & Change, Luggage Racks'),
-            (st_id('NDLS'), 'EXECUTIVE_LOUNGE', 'IRCTC Executive Lounge New Delhi (Paharganj PF-1)', 'Airport-Style Lounge', 220.0, 1100.0, 2, 50, 'High-Speed Wi-Fi, Luxury Recliners, Hot Buffet, Spa & Shower, Luggage Racks'),
-            (st_id('NDLS'), 'RETIRING_ROOM', 'New Delhi Maharaja AC Retiring Suite', 'AC Deluxe Suite', 210.0, 1650.0, 3, 10, 'King Bed, AC, Wi-Fi, Tea Kettle, 24h Reception'),
+            (st_id('SBC'), 'EXECUTIVE_LOUNGE', 'IRCTC Executive Lounge KSR Bengaluru (PF-1)', 'Airport-Style Lounge', 210.0, 1050.0, 2, 45, 'High-Speed Wi-Fi, Luxury Recliners, Hot Buffet, Shower Suites, Luggage Racks'),
+            (st_id('TVC'), 'EXECUTIVE_LOUNGE', 'Thiruvananthapuram Central IRCTC Executive Lounge', 'Airport-Style Lounge', 180.0, 899.0, 2, 35, 'Wi-Fi, Recliners, Kerala Breakfast Buffet, Wash & Change, Cloak Room'),
+            (st_id('MYS'), 'RETIRING_ROOM', 'Mysuru Junction Heritage AC Retiring Suite', 'AC Deluxe Suite', 160.0, 1250.0, 3, 10, 'King Bed, AC, Wi-Fi, Tea Kettle, 24h Reception'),
             (st_id('SBC'), 'RETIRING_ROOM', 'KSR Bengaluru Non-AC Standard Room', 'Non-AC Double Room', 95.0, 750.0, 3, 10, 'Ceiling Fan, Attached Washroom, Locker, Room Service'),
             (st_id('MDU'), 'EXECUTIVE_LOUNGE', 'Madurai Junction IRCTC Heritage Lounge', 'AC Waiting Lounge', 149.0, 799.0, 2, 30, 'Wi-Fi, Recliner Seats, South Indian Buffet, Wash & Change, Cloak Room'),
             (st_id('ERS'), 'DORMITORY', 'Ernakulam Junction Traveller AC Dormitory', 'AC Dormitory Bed', 65.0, 420.0, 3, 20, 'AC Capsule Beds, Locker, Purified Drinking Water, Clean Washrooms'),
+            (st_id('CBE'), 'DORMITORY', 'Coimbatore Junction Clean AC Pod Dormitory', 'AC Dormitory Pod', 75.0, 480.0, 3, 18, 'Private AC Pods, USB-C Charging, Cloak Locker, RO Water'),
         ]
         for s_id, ftype, fname, rcat, hr, dr, mh, units, amen in facilities_spec:
             db.session.add(StationFacility(
@@ -451,7 +462,8 @@ def seed_ecosystem_data():
             Hotel(name='Madurai Regency Heritage Inn', city='Madurai', state='Tamil Nadu', near_station_code='MDU', tier='4-Star', star_rating=4.6, room_type='Executive Heritage Room', price_per_night=3600.0, amenities='Temple View, Complimentary Breakfast, Travel Desk', available_rooms=18),
             Hotel(name='KSR Bengaluru Yatri Niwas Lodge', city='Bengaluru', state='Karnataka', near_station_code='SBC', tier='Budget', star_rating=4.1, room_type='Clean AC Budget Room', price_per_night=1199.0, amenities='Walking distance to PF-1, 24h Check-in, Wi-Fi', available_rooms=30),
             Hotel(name='Le Meridien Kochi Marine Resort', city='Kochi', state='Kerala', near_station_code='ERS', tier='5-Star Luxury', star_rating=4.8, room_type='Backwater Deluxe Room', price_per_night=8200.0, amenities='Backwater View, Spa, Buffet Breakfast, Airport Transfer', available_rooms=12),
-            Hotel(name='Bloomrooms @ New Delhi Railway Station', city='New Delhi', state='Delhi', near_station_code='NDLS', tier='3-Star', star_rating=4.5, room_type='Value Twin AC Room', price_per_night=2150.0, amenities='Ajmeri Gate Exit, Cafe, Luggage Lockers, Wi-Fi', available_rooms=20),
+            Hotel(name='O by Tamara Thiruvananthapuram Rail Inn', city='Thiruvananthapuram', state='Kerala', near_station_code='TVC', tier='4-Star', star_rating=4.6, room_type='Executive AC Suite', price_per_night=3400.0, amenities='Close to TVC Central, Wi-Fi, Breakfast Included, Travel Desk', available_rooms=20),
+            Hotel(name='Mysuru Palace Heritage Rail Stay', city='Mysuru', state='Karnataka', near_station_code='MYS', tier='3-Star', star_rating=4.5, room_type='Value Heritage AC Room', price_per_night=2150.0, amenities='500m from Mysuru Jn, Cafe, Luggage Lockers, Wi-Fi', available_rooms=22),
         ]
         db.session.add_all(hotels)
         db.session.commit()
@@ -548,39 +560,83 @@ def seed_ecosystem_data():
         db.session.add_all(packages)
         db.session.commit()
 
-    # 9. Seed Sample Rail Madad Grievances
+    # 9. Seed Real-World Pre-Linked Catering, Station Stay & Rail Madad Records (when bookings exist)
+    first_booking = Booking.query.order_by(Booking.id.asc()).first()
+    if first_booking and CateringOrder.query.first() is None:
+        first_outlet = CateringOutlet.query.filter_by(category='E_CATERING').first()
+        first_item = MenuItem.query.filter_by(outlet_id=first_outlet.id).first() if first_outlet else None
+        if first_outlet and first_item:
+            co = CateringOrder(
+                order_ref='ECAT-451001',
+                user_id=first_booking.user_id,
+                booking_id=first_booking.id,
+                pnr=first_booking.pnr,
+                outlet_id=first_outlet.id,
+                delivery_station_id=first_booking.from_station_id,
+                coach_seat='C1 / 12',
+                total_amount=first_item.price,
+                payment_method='EWALLET',
+                status='CONFIRMED'
+            )
+            db.session.add(co)
+            db.session.flush()
+            db.session.add(CateringOrderItem(
+                order_id=co.id, menu_item_id=first_item.id,
+                item_name=first_item.name, quantity=1, unit_price=first_item.price
+            ))
+
+    if first_booking and FacilityBooking.query.first() is None:
+        lounge = StationFacility.query.filter_by(facility_type='EXECUTIVE_LOUNGE').first()
+        if lounge:
+            db.session.add(FacilityBooking(
+                booking_ref='STAY-451001',
+                user_id=first_booking.user_id,
+                facility_id=lounge.id,
+                booking_id=first_booking.id,
+                pnr=first_booking.pnr,
+                check_in_time=datetime.combine(date.today() + timedelta(days=1), time(8, 0)),
+                duration_hours=3,
+                duration_type='HOURLY',
+                guests_count=1,
+                total_amount=round(lounge.hourly_rate * 3, 2),
+                payment_method='UPI',
+                status='CONFIRMED'
+            ))
+
     if RailMadadComplaint.query.first() is None:
         anand = users_by_name.get('anand')
+        sample_pnr = first_booking.pnr if first_booking else '4510000001'
+        sample_train = first_booking.train.train_number if (first_booking and first_booking.train) else '20607'
         db.session.add_all([
             RailMadadComplaint(
-                reference_no='RM-261129-SAMPLE01',
-                user_id=anand.id if anand else None,
-                pnr='4210000001',
-                train_number='12637',
-                coach_seat='B1 / 24',
+                reference_no='RM-261208-SAMPLE01',
+                user_id=anand.id if anand else (first_booking.user_id if first_booking else None),
+                pnr=sample_pnr,
+                train_number=sample_train,
+                coach_seat='C1 / 12',
                 incident_category='Electrical / AC Not Working',
                 priority='HIGH',
-                description='AC cooling in coach B1 bay 3 is low near Villupuram halt. Request technical check.',
+                description='AC cooling in coach bay needs inspection prior to Salem halt.',
                 contact_phone='9840123456',
                 status='RESOLVED',
                 assigned_unit='Train Escorting Electrical Technician',
                 admin_remarks='Technician reset HVAC thermostat valve; cooling restored to 22°C.'
             ),
             RailMadadComplaint(
-                reference_no='RM-261129-SAMPLE02',
-                user_id=anand.id if anand else None,
+                reference_no='RM-261208-SAMPLE02',
+                user_id=anand.id if anand else (first_booking.user_id if first_booking else None),
                 train_number='12675',
                 coach_seat='C2 / 14',
                 incident_category='Coach Cleanliness',
                 priority='NORMAL',
-                description='Request washroom cleaning at Salem Junction halt.',
+                description='Request washroom cleaning at Erode Junction halt.',
                 contact_phone='9840123456',
                 status='ASSIGNED',
                 assigned_unit='On-Board Housekeeping Service (OBHS)',
                 admin_remarks='Auto-routed to Kovai Express OBHS Supervisor.'
             ),
         ])
-        db.session.commit()
+    db.session.commit()
 
     print("--> IRCTC Ecosystem Seeding Completed Successfully in MySQL!")
     return True

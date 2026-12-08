@@ -1,9 +1,9 @@
-# IRCTC Railway Reservation & Operations System — Comprehensive Technical Documentation Report
+# IRCTC Railway Reservation & Operations System — Technical Architecture Documentation
 
-**Document Version:** 3.0  
+**Release:** Version 2.12.1  
 **Project:** IRCTC NextGen Comprehensive Train Booking, Ecosystem & Administration Platform (`TrainApp`)  
 **Technology Stack:** Python 3.12+, Flask, SQLAlchemy ORM, Flask-Migrate (Alembic), Aiven Cloud MySQL 8.0+, Jinja2, Bootstrap 5, Gunicorn  
-**Environment:** Render Cloud / Aiven Cloud MySQL 8.0 (Zero local DB/SQLite files)  
+**Environment:** Render Cloud / Aiven Cloud MySQL 8.0 (100% Cloud MySQL Persistence — Zero local `.db`/SQLite/SQL files)  
 
 ---
 
@@ -514,35 +514,22 @@ $ python -m unittest discover tests -v
 
 ## 8. Database Seeding & Master Inventory
 
-### 8.1 Stations Network (59 Master Stations)
-The database contains 59 major railway junctions covering South Indian routes and key national terminals:
-- **Southern Railway (SR):** Chennai Central (`MAS`), Chennai Egmore (`MS`), Tambaram (`TBM`), Coimbatore (`CBE`), Madurai (`MDU`), Tiruchchirappalli (`TPJ`), Salem (`SA`), Erode (`ED`), Katpadi (`KPD`), Tirunelveli (`TEN`), Rameswaram (`RMM`), Kanniyakumari (`CAPE`), Dindigul (`DG`), Thiruvananthapuram (`TVC`), Ernakulam South (`ERS`), Ernakulam North (`ERN`), Kozhikode (`CLT`), Kannur (`CAN`), Thrissur (`TCR`), Palakkad (`PGT`), Kollam (`QLN`), Aluva (`AWY`), Alappuzha (`ALLP`), Kottayam (`KTYM`), Shoranur (`SRR`).
-- **South Western & South Central (SWR / SCR):** Bengaluru City (`SBC`), Yesvantpur (`YPR`), Mysuru (`MYS`), Hubballi (`UBL`), Mangaluru (`MAQ`), Bangarapet (`BWT`), Secunderabad (`SC`), Hyderabad (`HYB`), Vijayawada (`BZA`), Tirupati (`TPTY`), Visakhapatnam (`VSKP`), Renigunta (`RU`), Ongole (`OGL`), Guntur (`GNT`).
-- **Central, Western, Northern & Eastern:** Madgaon Goa (`MAO`), Pune (`PUNE`), Mumbai Central (`MMCT`), CSMT Mumbai (`CSMT`), Vasai Road (`BSR`), Surat (`ST`), Vadodara (`BRC`), Ahmedabad (`ADI`), New Delhi (`NDLS`), Hazrat Nizamuddin (`NZM`), Agra Cantt (`AGC`), Gwalior (`GWL`), Jhansi (`VGLJ`), Bhopal (`BPL`), Nagpur (`NGP`), Kanpur (`CNB`), Prayagraj (`PRYJ`), Varanasi (`BSB`), Howrah Kolkata (`HWH`), Patna (`PNBE`).
+### 8.1 Stations Network (Kerala, Tamil Nadu & Karnataka)
+The cloud MySQL database is populated with 97 authentic IRCTC railway stations spanning Southern Railway (SR), South Western Railway (SWR), and Konkan coastal corridors across **Kerala** (`TVC`, `TVCN`, `QLN`, `ALLP`, `KTYM`, `ERS`, `ERN`, `TCR`, `GUV`, `SRR`, `PGT`, `CLT`, `CAN`, `KGQ`), **Tamil Nadu** (`MAS`, `MS`, `TBM`, `KPD`, `JTJ`, `VM`, `TPJ`, `DG`, `MDU`, `CBE`, `SA`, `ED`, `TUP`, `MTP`, `TEN`, `NCJ`, `CAPE`, `TN`, `KKDI`, `RMM`), and **Karnataka** (`SBC`, `YPR`, `SMVB`, `BNC`, `MYS`, `HAS`, `SMET`, `TLGP`, `DVG`, `UBL`, `DWR`, `BGM`, `MAQ`, `MAJN`, `UD`, `KAWR`).
 
-### 8.2 Train Inventory (30 Iconic Express Trains)
-1. `20607 / 20608` — Chennai - Mysuru Vande Bharat Express
-2. `12675 / 12676` — Kovai Superfast Express (MAS - CBE)
-3. `12635 / 12636` — Vaigai Superfast Express (MS - MDU)
-4. `20633 / 20634` — Kerala Vande Bharat Express (CAN - TVC)
-5. `12624 / 12623` — Trivandrum - Chennai Mail (TVC - MAS)
-6. `12695 / 12696` — Chennai - Trivandrum Superfast Express (MAS - TVC)
-7. `12637 / 12638` — Pandian Superfast Express (MS - MDU)
-8. `16525 / 16526` — Island Express (TVC - SBC)
-9. `12759 / 12760` — Charminar Superfast Express (MAS - SC)
-10. `12626 / 12625` — Kerala Superfast Express (NDLS - TVC)
-11. `12951 / 12952` — Mumbai Rajdhani Express (MMCT - NDLS)
-12. `12007 / 12008` — Chennai - Mysuru Shatabdi Express (MAS - MYS)
-13. `12075 / 12076` — Calicut - Trivandrum Jan Shatabdi Express (CLT - TVC)
-14. `12051 / 12052` — Jan Shatabdi Express (CSMT - MAO)
-15. `12301 / 12302` — Howrah Rajdhani Express (HWH - NDLS)
+### 8.2 Authentic IRCTC Express Roster (106 Trains Across KL / TN / KA)
+Includes all flagship pairs across Kerala, Tamil Nadu, and Karnataka:
+- **Vande Bharat, Shatabdi & Tejas:** `20607/20608` (MAS-MYS), `20643/20644` (MAS-CBE), `20641/20642` (BNC-CBE), `20631/20632` & `20633/20634` (KGQ-TVC), `20661/20662` (SBC-DWR), `12007/12008` (MAS-MYS Shatabdi), `22671/22672` (MS-MDU Tejas)
+- **Kerala Expresses:** `12075/12076` & `12081/12082` Jan Shatabdi, `16301/16302` Venad, `16303/16304` Vanchinad, `16305/16306` ERS-CAN Intercity, `16341/16342` GUV-TVC Intercity, `16603/16604` Maveli, `16605/16606` Ernad, `16629/16630` Malabar, `16347/16348` Mangaluru, `16649/16650` Parasuram
+- **Tamil Nadu Expresses:** `12675/12676` Kovai, `12679/12680` CBE Intercity, `12673/12674` Cheran, `12671/12672` Nilgiri, `12635/12636` Vaigai, `12637/12638` Pandian, `12631/12632` Nellai, `12633/12634` Kanyakumari, `12693/12694` Pearl City, `12605/12606` Pallavan, `22661/22662` Sethu, `12653/12654` Rockfort
+- **Karnataka & Inter-State KL/TN/KA Corridors:** `12623/12624` Trivandrum Mail, `12695/12696` MAS-TVC SF, `12601/12602` & `12685/12686` & `22637/22638` Mangaluru / West Coast Express, `16127/16128` Guruvayur Express, `16101/16102` Tambaram-Kollam, `12677/12678` SBC-ERS Intercity, `16525/16526` Island Express, `16315/16316` Mysuru-Kochuveli, `16527/16528` YPR-Kannur, `16517/16518` SBC-Kannur (via MAQ), `16515/16516` YPR-Karwar, `12609/12610` SBC Intercity, `12607/12608` Lalbagh, `12639/12640` Brindavan, `16021/16022` Kaveri, `12613/12614` Wodeyar, `16595/16596` Panchaganga, `16589/16590` Rani Chennamma, `12725/12726` Siddhaganga, `16205/16206` Talguppa-Mysuru Intercity.
 
-### 8.3 Default User & Admin Credentials
+### 8.3 Default Admin & Passenger Accounts
 
 | Username | Password | Role | Full Name | Email | Purpose |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `admin` | `admin123` | `admin` | IRCTC Chief Administrator | `admin@irctc.gov.in` | Global System Administration |
-| `south_admin` | `admin123` | `admin` | Southern Railway Operations Manager | `admin.sr@indianrail.gov.in` | Zonal Operations & Charting |
+| `admin` | `qwertyuiop` | `admin` | IRCTC Chief Administrator | `admin@irctc.gov.in` | Global Operations Control (Strict Admin Privileges Only) |
+| `south_admin` | `qwertyuiop` | `admin` | Southern Railway Operations Manager | `admin.sr@indianrail.gov.in` | Zonal Operations & Charting (Strict Admin Privileges Only) |
 | `anand` | `user123` | `user` | Anand Subramanian | `anand.s@gmail.com` | Passenger User |
 | `karthik` | `user123` | `user` | Karthik Ramanathan | `karthik.r@gmail.com` | Passenger User |
 | `lakshmi` | `user123` | `user` | Lakshmi Nair | `lakshmi.nair@gmail.com` | Passenger User |
@@ -616,5 +603,5 @@ The repository includes production configuration files for zero-downtime deploym
 | **10:00 AM Tatkal Window**| Active | Enforced in `validate_tatkal_eligibility`; restricted strictly to `today + 1 day`. |
 | **5-Day History Retention**| Active | Filtered in `/my_bookings`; CLI archiving supported via `flask archive-transactions`. |
 | **12-Hour Auto-Charting** | Active | Background daemon in `app.py` checks every 60s; refunds unconfirmed WL passengers. |
-| **Database Seed Integrity**| Verified | 59 stations, 30 trains, 202 stops, 113 bookings, 205 passengers, 7 users preserved. |
-| **Automated Tests** | 100% Pass | 12 / 12 unit tests passing in `tests/test_irctc_engine.py`. |
+| **Database Seed Integrity**| Verified | 97 KL/TN/KA stations, 106 IRCTC Express trains, pre-booked PNRs & 5-pillar ecosystem stored strictly in Aiven MySQL. |
+| **Automated Tests** | 100% Pass | 29 / 29 tests passing in `tests/test_irctc_engine.py` against `TrainApp_test` MySQL. |
