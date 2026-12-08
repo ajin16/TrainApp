@@ -1,0 +1,34 @@
+# Git & cache directories
+.git/
+.gitignore
+__pycache__/
+*/__pycache__/
+*/*/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Local environments & secrets (never bake secrets into container images)
+.env
+.env.*
+!.env.example
+venv/
+.venv/
+env/
+
+# Local DBs / logs / OS artifacts
+instance/
+*.db
+*.sqlite
+*.sqlite3
+*.sql
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Exclude test suite & docs from runtime image
+tests/
+DOCUMENTATION.md

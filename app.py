@@ -5,6 +5,7 @@ from datetime import datetime, date, timedelta, time as dtime
 import click
 from flask import Flask, request, session, redirect, url_for, flash, render_template, jsonify
 from flask_migrate import Migrate
+from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
 from models import db, User, Station, Train, Booking
 from routes.auth_routes import auth_bp
@@ -17,6 +18,8 @@ migrate = Migrate()
 
 def create_app(test_config=None, testing=False):
     app = Flask(__name__)
+    # Respect X-Forwarded-Proto/Host from Aiven Runtime's TLS (HTTPS 443 -> HTTP 8080) reverse proxy
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
     app.config.from_object(Config)
     if test_config:
         app.config.update(test_config)
@@ -202,6 +205,6 @@ def _start_auto_chart_daemon(app):
 app = create_app()
 
 if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
+    port = int(os.environ.get('PORT', 8080))
     debug = os.environ.get('FLASK_DEBUG', '0') == '1'
     app.run(debug=debug, host='0.0.0.0', port=port)

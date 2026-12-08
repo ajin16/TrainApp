@@ -3,7 +3,7 @@
 **Release:** Version 2.12.1  
 **Project:** IRCTC NextGen Comprehensive Train Booking, Ecosystem & Administration Platform (`TrainApp`)  
 **Technology Stack:** Python 3.12+, Flask, SQLAlchemy ORM, Flask-Migrate (Alembic), Aiven Cloud MySQL 8.0+, Jinja2, Bootstrap 5, Gunicorn  
-**Environment:** Render Cloud / Aiven Cloud MySQL 8.0 (100% Cloud MySQL Persistence — Zero local `.db`/SQLite/SQL files)  
+**Environment:** Aiven Apps (Aiven Runtime) + Aiven Cloud MySQL 8.0 (100% Cloud MySQL Persistence — Zero local `.db`/SQLite/SQL files)  
 
 ---
 
@@ -16,7 +16,7 @@ The `TrainApp` project is an enterprise-grade railway ticketing, seat inventory 
 
 ### 1.2 Evolution & Milestones
 - **Phase 1: Baseline Architecture & Train Schedules:** Initial implementation of stations, multi-stop routes, schedule lookups, and basic ticketing.
-- **Phase 2: Cloud Deployment & Security Hardening:** Containerized deployment configuration for Render (`render.yaml`, `build.sh`, `Procfile`), `.gitignore` shielding, removal of hardcoded credentials, and integration of `python-dotenv` environment configuration.
+- **Phase 2: Cloud Deployment & Security Hardening:** Containerized deployment configuration for **Aiven Apps / Aiven Runtime** (`Dockerfile`, `compose.yaml`, `.dockerignore`), `.gitignore` shielding, removal of hardcoded credentials, `ProxyFix` TLS proxy middleware, and `python-dotenv` environment configuration.
 - **Phase 3: Database Modernization & Aiven Cloud MySQL Integration:** Transitioned from ephemeral SQLite to remote high-availability MySQL 8.0 on Aiven Cloud with SSL/TLS enforcement and connection pooling.
 - **Phase 4: Data Loss Prevention & Alembic Migrations:** Resolved deployment data-loss bugs caused by destructive ORM initialization by introducing safe migrations via Flask-Migrate / Alembic, disabling `db.drop_all()` guards, and implementing idempotent database startup checks (`seed_if_empty`).
 - **Phase 5: IRCTC Core Business Engine Implementation:**
@@ -576,21 +576,17 @@ Includes all flagship pairs across Kerala, Tamil Nadu, and Karnataka:
    python app.py
    ```
 
-### 9.2 Render Cloud Deployment
-The repository includes production configuration files for zero-downtime deployment on Render:
-- **`render.yaml`:** Declares the web service, Python 3 runtime, build command, and environment variables.
-- **`build.sh`:** Automated build script executing dependency installation and safe Alembic database migrations:
-  ```bash
-  #!/usr/bin/env bash
-  set -o errexit
-  pip install --upgrade pip
-  pip install -r requirements.txt
-  flask db upgrade
-  ```
-- **`Procfile`:**
-  ```procfile
-  web: gunicorn app:app
-  ```
+### 9.2 Aiven Apps / Aiven Runtime Container Deployment
+The repository is natively configured for **Aiven Runtime**:
+- **`Dockerfile`:** Multi-stage-clean Python 3.12 non-root container installing `requirements.txt`, exposing HTTP port `8080` (`EXPOSE 8080`, parsed automatically by Aiven Runtime), configuring a container `/health` probe, and launching `gunicorn --config gunicorn.conf.py app:app`.
+- **`compose.yaml`:** Aiven Runtime Compose manifest referencing the local `build:` context (`Dockerfile`) and production defaults (`PORT=8080`, `SESSION_COOKIE_SECURE=True`, compact pool sizing).
+- **Aiven Database Wiring (`config.py`):** Automatically translates Aiven's MySQL credential URI format (`mysql://.../defaultdb?ssl-mode=REQUIRED` injected via **Connected services** / `DATABASE_URL`) into `mysql+mysqlconnector://` with TLS (`ssl_disabled=False`) and targets `MYSQL_DATABASE` (e.g., `TrainApp`).
+
+#### Deployment Steps in Aiven Console:
+1. Open your **Aiven Console** project $\rightarrow$ **Runtime** $\rightarrow$ **Deploy application**.
+2. Connect GitHub repository `ajin16/TrainApp` (`main` branch) and scan `compose.yaml` (or `Dockerfile`).
+3. Link your existing **Aiven for MySQL** (`TrainApp`) service under **Connected services $\rightarrow$ Connect service** (expose credential URI as `DATABASE_URL`) and configure `SECRET_KEY`, `MYSQL_DATABASE=TrainApp`, and `SESSION_COOKIE_SECURE=True` (mark secrets accordingly).
+4. Map the detected HTTP port `8080` in **Connection information** and deploy.
 
 ---
 
@@ -604,4 +600,4 @@ The repository includes production configuration files for zero-downtime deploym
 | **5-Day History Retention**| Active | Filtered in `/my_bookings`; CLI archiving supported via `flask archive-transactions`. |
 | **12-Hour Auto-Charting** | Active | Background daemon in `app.py` checks every 60s; refunds unconfirmed WL passengers. |
 | **Database Seed Integrity**| Verified | 97 KL/TN/KA stations, 106 IRCTC Express trains, pre-booked PNRs & 5-pillar ecosystem stored strictly in Aiven MySQL. |
-| **Automated Tests** | 100% Pass | 29 / 29 tests passing in `tests/test_irctc_engine.py` against `TrainApp_test` MySQL. |
+| **Automated Tests** | 100% Pass | 30 / 30 tests passing in `tests/test_irctc_engine.py` against `TrainApp_test` MySQL. |

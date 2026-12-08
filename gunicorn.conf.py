@@ -4,11 +4,11 @@ Production Gunicorn Configuration for IRCTC TrainApp
 import os
 import multiprocessing
 
-# Network binding
-bind = f"0.0.0.0:{os.getenv('PORT', '5000')}"
+# Network binding (matches Dockerfile EXPOSE 8080 for Aiven Runtime HTTP routing)
+bind = f"0.0.0.0:{os.getenv('PORT', '8080')}"
 
-# Worker processes: sensible default for web containers, configurable via WEB_CONCURRENCY
-workers = int(os.getenv('WEB_CONCURRENCY', max(2, min(4, multiprocessing.cpu_count()))))
+# Worker processes: defaults to 2 to stay safely within managed Aiven MySQL connection limits
+workers = int(os.getenv('WEB_CONCURRENCY', max(2, min(2, multiprocessing.cpu_count()))))
 threads = int(os.getenv('GUNICORN_THREADS', 2))
 worker_class = 'gthread'
 

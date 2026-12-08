@@ -784,6 +784,25 @@ class TestIRCTCEngine(unittest.TestCase):
         resp_admin_eco = self.client.get('/admin/ecosystem')
         self.assertEqual(resp_admin_eco.status_code, 200)
 
+    def test_aiven_runtime_mysql_uri_normalization(self):
+        """Verify Aiven Runtime injected MySQL credential URI (?ssl-mode=REQUIRED & /defaultdb) normalizes safely."""
+        from config import resolve_database_uri
+        uri = resolve_database_uri({
+            'DATABASE_URL': 'mysql://avnadmin:pass123@mysql-demo.h.aivencloud.com:26919/defaultdb?ssl-mode=REQUIRED',
+            'MYSQL_DATABASE': 'TrainApp',
+        })
+        self.assertEqual(
+            uri,
+            'mysql+mysqlconnector://avnadmin:pass123@mysql-demo.h.aivencloud.com:26919/TrainApp?ssl_disabled=False'
+        )
+        uri_disabled = resolve_database_uri({
+            'AIVEN_MYSQL_URI': 'mysql://avnadmin:pass123@mysql-demo.h.aivencloud.com:26919/TrainApp?ssl-mode=DISABLED',
+        })
+        self.assertEqual(
+            uri_disabled,
+            'mysql+mysqlconnector://avnadmin:pass123@mysql-demo.h.aivencloud.com:26919/TrainApp?ssl_disabled=True'
+        )
+
 
 if __name__ == '__main__':
     unittest.main()
