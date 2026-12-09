@@ -1,39 +1,44 @@
 {% extends 'base.html' %}
 
-{% block title %}IRCTC - Indian Railway Train Booking & NextGen Ecosystem{% endblock %}
+{% block title %}IRCTC RailCloud &mdash; Express Train Reservations{% endblock %}
 
 {% block content %}
-<!-- Hero Section -->
-<div class="hero-banner mb-4">
+<!-- Modern Hero Section -->
+<div class="hero-section text-white mb-4">
     <div class="container text-center">
-        <h1 class="display-5 fw-bold text-warning mb-2">
-            <i class="fa-solid fa-train me-2"></i>{{ t('hero_title', 'INDIAN RAILWAYS') }}
-        </h1>
-        <p class="fs-5 opacity-90 mb-3">{{ t('hero_subtitle', 'Safety | Security | Punctuality | NextGen eTicketing') }}</p>
-        <div class="d-inline-flex flex-wrap gap-2 justify-content-center">
-            <span class="badge arp-badge px-3 py-2 rounded-pill shadow-xs">
-                <i class="fa-solid fa-calendar-check me-1"></i> Advance Reservation Period (ARP): <strong>14 Days</strong> ({{ today_str }} to {{ max_date_str }})
+        <div class="mb-2">
+            <span class="hero-pill">
+                <i class="fa-solid fa-bolt text-warning"></i> Real-Time RAC/WL &amp; Chart Vacancy Engine
             </span>
-            <span class="badge {{ 'tatkal-badge-open' if is_tatkal_open else 'tatkal-badge-closed' }} px-3 py-2 rounded-pill shadow-xs">
-                <i class="fa-solid {{ 'fa-clock-rotate-left' if is_tatkal_open else 'fa-lock' }} me-1"></i>
-                Tatkal & Premium Tatkal: <strong>{{ 'OPEN (Started 10:00 AM)' if is_tatkal_open else 'OPENS 10:00 AM DAILY' }}</strong>
+        </div>
+        <h1 class="display-5 fw-extrabold text-white mb-2">
+            <i class="fa-solid fa-train-subway text-warning me-2"></i>{{ t('hero_title', 'INDIAN RAILWAYS') }}
+        </h1>
+        <p class="fs-5 text-white-50 mb-4">{{ t('hero_subtitle', 'Safety | Security | Punctuality | Express Train eTicketing') }}</p>
+        <div class="d-inline-flex flex-wrap gap-2 justify-content-center">
+            <span class="hero-pill">
+                <i class="fa-solid fa-calendar-check text-info"></i> Advance Reservation Period (ARP): <strong>14 Days</strong> ({{ today_str }} to {{ max_date_str }})
+            </span>
+            <span class="hero-pill {% if is_tatkal_open %}border-success text-white{% else %}border-warning text-warning{% endif %}">
+                <i class="fa-solid {{ 'fa-clock-rotate-left text-success' if is_tatkal_open else 'fa-lock text-warning' }}"></i>
+                Tatkal &amp; Premium Tatkal: <strong>{{ 'OPEN (Started 10:00 AM)' if is_tatkal_open else 'OPENS 10:00 AM DAILY' }}</strong>
             </span>
         </div>
     </div>
 </div>
 
-<div class="container mb-5">
+<div class="container mb-5" style="margin-top: -2.25rem; position: relative; z-index: 2;">
     <div class="row g-4">
         <!-- Main Train Search Card -->
         <div class="col-lg-8">
-            <div class="card card-search shadow border-0">
-                <div class="card-header bg-irctc-gradient text-white py-3 rounded-top-3 d-flex justify-content-between align-items-center">
+            <div class="card search-card border-0">
+                <div class="card-header bg-irctc-gradient text-white py-3 rounded-top-4 d-flex justify-content-between align-items-center">
                     <h5 class="mb-0 fw-bold"><i class="fa-solid fa-ticket me-2 text-warning"></i>{{ t('book_ticket_heading', 'BOOK TRAIN TICKET') }}</h5>
                     <div class="d-flex gap-2 align-items-center">
-                        <a href="{{ url_for('user.chart_vacancy') }}" class="btn btn-xs btn-outline-warning py-0 px-2 small fw-semibold">
+                        <a href="{{ url_for('user.chart_vacancy') }}" class="btn btn-sm btn-outline-warning py-0 px-2 small fw-semibold rounded-pill">
                             <i class="fa-solid fa-chair me-1"></i> Chart Vacancy
                         </a>
-                        <span class="badge bg-warning text-dark px-2 py-1 small fw-semibold">14-Day ARP Active</span>
+                        <span class="badge bg-warning text-dark px-2 py-1 small fw-semibold rounded-pill">14-Day ARP Active</span>
                     </div>
                 </div>
                 <div class="card-body p-4">
@@ -152,7 +157,7 @@
                 </div>
             </div>
 
-            <!-- Loyalty & Assistance Highlight Card -->
+            <!-- Train Tools Highlight Card -->
             <div class="card shadow-sm border-0 rounded-3">
                 <div class="card-header bg-white border-bottom fw-bold text-dark py-3">
                     <i class="fa-solid fa-star text-warning me-2"></i> IRCTC Smart Tools &amp; Assistance
@@ -176,15 +181,15 @@
                         <li class="mb-2 d-flex align-items-start">
                             <i class="fa-solid fa-shield-heart text-info me-2 mt-1"></i>
                             <div>
-                                <strong>Up to ₹10L / ₹50L Insurance:</strong>
-                                <div class="text-muted">₹10L rail accident cover (₹0.45) &amp; ₹50L free air insurance.</div>
+                                <strong>Optional ₹10L Rail Travel Insurance:</strong>
+                                <div class="text-muted">Accidental death &amp; permanent disability cover up to ₹10 lakh at ₹0.45 per passenger.</div>
                             </div>
                         </li>
                         <li class="d-flex align-items-start">
-                            <i class="fa-solid fa-phone-volume text-danger me-2 mt-1"></i>
+                            <i class="fa-solid fa-robot text-primary me-2 mt-1"></i>
                             <div>
-                                <strong>24/7 Rail Madad &amp; Ask Disha 2.0:</strong>
-                                <div class="text-muted">Instant AI voice/text assistant &amp; on-board emergency grievance desk.</div>
+                                <strong>Ask Disha 2.0 Rail Assistant:</strong>
+                                <div class="text-muted">Instant AI assistant for PNR tracking, express search, chart vacancy, &amp; refund status.</div>
                             </div>
                         </li>
                     </ul>
@@ -193,84 +198,69 @@
         </div>
     </div>
 
-    <!-- IRCTC Full Ecosystem Quick Service Hub -->
+    <!-- Streamlined Train Booking Tools Hub -->
     <div class="mt-5">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h4 class="fw-bold text-dark mb-0">
-                <i class="fa-solid fa-compass text-warning me-2"></i>Explore Complete IRCTC Ecosystem
-            </h4>
-            <span class="badge bg-primary-subtle text-primary border border-primary">100% Live MySQL Connected</span>
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+                <h4 class="fw-bold text-dark mb-0">
+                    <i class="fa-solid fa-compass text-primary me-2"></i>Express Train Reservation Tools
+                </h4>
+                <small class="text-muted">Built strictly for fast railway search, seat selection, and 1-tap checkout</small>
+            </div>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-2">
+                <i class="fa-solid fa-database me-1"></i> Live Aiven MySQL Synced
+            </span>
         </div>
         <div class="row g-3">
-            <div class="col-6 col-md-3">
-                <a href="{{ url_for('eco.catering') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
-                    <div class="card-body text-center p-3">
-                        <span class="badge bg-warning-subtle text-warning p-3 rounded-circle mb-2"><i class="fa-solid fa-utensils fa-xl"></i></span>
-                        <h6 class="fw-bold text-dark mb-1">E-Catering &amp; Pantry</h6>
-                        <p class="small text-muted mb-0">Food on Track (350+ stations), Vande Bharat Pantry &amp; Rail Neer</p>
+            <div class="col-6 col-lg-3">
+                <a href="{{ url_for('user.chart_vacancy') }}" class="card service-card h-100 text-decoration-none p-3">
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="feature-icon-box bg-primary-subtle text-primary">
+                            <i class="fa-solid fa-chair"></i>
+                        </div>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">Chart Vacancy &amp; Seats</h6>
+                            <p class="small text-muted mb-0">Inspect live coach-by-coach vacant berths &amp; select preferred seats.</p>
+                        </div>
                     </div>
                 </a>
             </div>
-            <div class="col-6 col-md-3">
-                <a href="{{ url_for('eco.station_stays') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
-                    <div class="card-body text-center p-3">
-                        <span class="badge bg-success-subtle text-success p-3 rounded-circle mb-2"><i class="fa-solid fa-bed fa-xl"></i></span>
-                        <h6 class="fw-bold text-dark mb-1">Retiring Rooms &amp; Lounges</h6>
-                        <p class="small text-muted mb-0">PNR-based AC Rooms, Dormitories &amp; Airport-style Lounges</p>
+            <div class="col-6 col-lg-3">
+                <a href="{{ url_for('user.train_schedule') }}" class="card service-card h-100 text-decoration-none p-3">
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="feature-icon-box bg-warning-subtle text-warning">
+                            <i class="fa-solid fa-route"></i>
+                        </div>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">Schedules &amp; Intermediate Stops</h6>
+                            <p class="small text-muted mb-0">View full station-by-station timetables, arrival/departure &amp; distances.</p>
+                        </div>
                     </div>
                 </a>
             </div>
-            <div class="col-6 col-md-3">
-                <a href="{{ url_for('eco.air_bus') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
-                    <div class="card-body text-center p-3">
-                        <span class="badge bg-primary-subtle text-primary p-3 rounded-circle mb-2"><i class="fa-solid fa-plane-departure fa-xl"></i></span>
-                        <h6 class="fw-bold text-dark mb-1">IRCTC Air &amp; Bus</h6>
-                        <p class="small text-muted mb-0">Flights with ₹50L free travel insurance &amp; Intercity AC Buses</p>
+            <div class="col-6 col-lg-3">
+                <a href="{{ url_for('tools.master_passengers') }}" class="card service-card h-100 text-decoration-none p-3">
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="feature-icon-box bg-success-subtle text-success">
+                            <i class="fa-solid fa-address-book"></i>
+                        </div>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">1-Tap Master Passenger List</h6>
+                            <p class="small text-muted mb-0">Pre-save travelers with berth preferences for superfast Tatkal checkouts.</p>
+                        </div>
                     </div>
                 </a>
             </div>
-            <div class="col-6 col-md-3">
-                <a href="{{ url_for('eco.hotels') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
-                    <div class="card-body text-center p-3">
-                        <span class="badge bg-info-subtle text-info p-3 rounded-circle mb-2"><i class="fa-solid fa-hotel fa-xl"></i></span>
-                        <h6 class="fw-bold text-dark mb-1">Hotels Across India</h6>
-                        <p class="small text-muted mb-0">Budget-to-5-Star hotels near major railway junctions</p>
-                    </div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3">
-                <a href="{{ url_for('eco.tourism_packages', category='BHARAT_GAURAV') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
-                    <div class="card-body text-center p-3">
-                        <span class="badge bg-danger-subtle text-danger p-3 rounded-circle mb-2"><i class="fa-solid fa-om fa-xl"></i></span>
-                        <h6 class="fw-bold text-dark mb-1">Bharat Gaurav Pilgrimage</h6>
-                        <p class="small text-muted mb-0">Ramayana Circuit, Jyotirlinga &amp; Domestic/Intl Tour Packages</p>
-                    </div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3">
-                <a href="{{ url_for('eco.tourism_packages', category='LUXURY_TRAIN') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
-                    <div class="card-body text-center p-3">
-                        <span class="badge bg-dark text-warning p-3 rounded-circle mb-2"><i class="fa-solid fa-crown fa-xl"></i></span>
-                        <h6 class="fw-bold text-dark mb-1">Maharajas' &amp; Golden Chariot</h6>
-                        <p class="small text-muted mb-0">Flagship heritage luxury rail suites &amp; royal itineraries</p>
-                    </div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3">
-                <a href="{{ url_for('eco.loyalty_cards') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
-                    <div class="card-body text-center p-3">
-                        <span class="badge bg-warning-subtle text-dark p-3 rounded-circle mb-2"><i class="fa-solid fa-credit-card fa-xl"></i></span>
-                        <h6 class="fw-bold text-dark mb-1">Co-Branded Cards &amp; Points</h6>
-                        <p class="small text-muted mb-0">Earn reward points for free rail tickets &amp; lounge passes</p>
-                    </div>
-                </a>
-            </div>
-            <div class="col-6 col-md-3">
-                <a href="{{ url_for('eco.rail_madad') }}" class="card h-100 text-decoration-none shadow-sm border-0 hover-lift">
-                    <div class="card-body text-center p-3">
-                        <span class="badge bg-danger text-white p-3 rounded-circle mb-2"><i class="fa-solid fa-life-ring fa-xl"></i></span>
-                        <h6 class="fw-bold text-dark mb-1">Rail Madad (24/7 SOS)</h6>
-                        <p class="small text-muted mb-0">Medical emergency, RPF 182 security &amp; onboard grievance tracking</p>
+            <div class="col-6 col-lg-3">
+                <a href="{{ url_for('tools.wallet_portal') }}" class="card service-card h-100 text-decoration-none p-3">
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="feature-icon-box bg-info-subtle text-info">
+                            <i class="fa-solid fa-wallet"></i>
+                        </div>
+                        <div>
+                            <h6 class="fw-bold text-dark mb-1">IRCTC e-Wallet &amp; AutoPay</h6>
+                            <p class="small text-muted mb-0">Zero gateway charges, 1-tap UPI AutoPay mandates &amp; instant refunds.</p>
+                        </div>
                     </div>
                 </a>
             </div>

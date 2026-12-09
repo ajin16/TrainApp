@@ -5,7 +5,7 @@ from datetime import datetime, date, timedelta, time
 from models import (
     db, Train, RouteStation, Station, CoachQuotaConfig, Booking, Passenger,
     ChartLog, VikalpSelection, InsurancePolicy, Wallet, WalletTransaction,
-    AutopayMandate, UserLoyaltyAccount, LoyaltyTransaction, utcnow
+    AutopayMandate, utcnow
 )
 
 BERTH_TYPES_SLEEPER_3AC = ['Lower', 'Middle', 'Upper', 'Lower', 'Middle', 'Upper', 'Side Lower', 'Side Upper']
@@ -670,13 +670,12 @@ def book_ticket(
     vikalp_opted=False,
     vikalp_train_ids=None,
     travel_insurance_opted=False,
-    nominee_name=None,
-    loyalty_points_to_redeem=0
+    nominee_name=None
 ):
     """
-    Process ticket booking across all IRCTC channels & quotas (GN, TQ, PT, CB, LD, SS).
+    Process ticket booking across all IRCTC train quotas (GN, TQ, PT, CB, LD, SS).
     Supports e-Wallet / UPI AutoPay zero-fee checkout, Travel Insurance (up to ₹10 Lakh),
-    Vikalp alternate train opt-in, Loyalty point earning & redemption, and exact vacant seat selection.
+    Vikalp alternate train opt-in, and exact vacant seat selection.
     """
     # 1. Validate Advance Reservation Period (14 Days)
     is_arp_valid, arp_err = validate_advance_reservation_period(journey_date)
@@ -726,17 +725,7 @@ def book_ticket(
     gateway_fee = 17.70 if payment_method == 'CARD' else 0.0
     insurance_premium = round(INSURANCE_PREMIUM_PER_PAX * total_passengers, 2) if travel_insurance_opted else 0.0
 
-    # Loyalty points redemption (₹1 value per point)
-    redeemed_points = 0
-    loyalty_acc = UserLoyaltyAccount.query.filter_by(user_id=user_id).first()
-    if loyalty_points_to_redeem and int(loyalty_points_to_redeem) > 0:
-        if not loyalty_acc or loyalty_acc.points_balance <= 0:
-            return False, "No IRCTC Loyalty Reward Points available to redeem."
-        req_pts = int(loyalty_points_to_redeem)
-        max_redeemable = min(req_pts, loyalty_acc.points_balance, int(base_ticket_total))
-        redeemed_points = max(0, max_redeemable)
-
-    final_total_fare = round(max(0.0, base_ticket_total + insurance_premium + gateway_fee - redeemed_points), 2)
+    final_total_fare = round(max(0.0, base_ticket_total + insurance_premium + gateway_fee), 2)
 
     # Validate & verify e-Wallet or UPI AutoPay mandate BEFORE inserting booking
     wallet = None
@@ -773,8 +762,7 @@ def book_ticket(
         gateway_fee=gateway_fee,
         vikalp_opted=bool(vikalp_opted),
         travel_insurance_opted=bool(travel_insurance_opted),
-        insurance_premium=insurance_premium,
-        loyalty_points_used=redeemed_points
+        insurance_premium=insurance_premium
     )
     db.session.add(booking)
     db.session.flush()
@@ -896,34 +884,6 @@ def book_ticket(
                 alternate_journey_date=journey_date,
                 status='OPTED'
             ))
-
-    # Process Loyalty Points Redemption & Automatic Accrual
-    if loyalty_acc and redeemed_points > 0:
-        loyalty_acc.points_balance -= redeemed_points
-        db.session.add(LoyaltyTransaction(
-            account_id=loyalty_acc.id,
-            tx_ref=_generate_ref('LYR'),
-            tx_type='REDEEM_TICKET',
-            points=-redeemed_points,
-            description=f"Redeemed {redeemed_points} pts for Train Ticket PNR {pnr}"
-        ))
-
-    if loyalty_acc and final_total_fare >= 100.0:
-        card = loyalty_acc.card_product
-        rate = (card.reward_rate_pct / 100.0) if card else 0.02
-        # Higher earn on AC classes (up to 10%)
-        if travel_class not in ['1A', '2A', '3A', 'CC']:
-            rate = min(rate, 0.04)
-        earned_pts = max(1, int(final_total_fare * rate))
-        loyalty_acc.points_balance += earned_pts
-        booking.loyalty_points_earned = earned_pts
-        db.session.add(LoyaltyTransaction(
-            account_id=loyalty_acc.id,
-            tx_ref=_generate_ref('LYE'),
-            tx_type='EARN',
-            points=earned_pts,
-            description=f"Earned {earned_pts} reward pts on PNR {pnr} ({travel_class})"
-        ))
 
     db.session.commit()
     return True, booking

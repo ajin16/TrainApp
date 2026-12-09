@@ -7,18 +7,20 @@ from flask import Flask, request, session, redirect, url_for, flash, render_temp
 from flask_migrate import Migrate
 from werkzeug.middleware.proxy_fix import ProxyFix
 from config import Config
-from models import db, User, Station, Train, Booking
+from models import db, Station
 from routes.auth_routes import auth_bp
 from routes.user_routes import user_bp
 from routes.admin_routes import admin_bp
-from routes.ecosystem_routes import eco_bp
+from routes.rail_tools_routes import tools_bp
 from services.i18n_service import get_supported_languages, translate
 
+APP_VERSION = '2.12.2'
 migrate = Migrate()
+
 
 def create_app(test_config=None, testing=False):
     app = Flask(__name__)
-    # Respect X-Forwarded-Proto/Host from Aiven Runtime's TLS (HTTPS 443 -> HTTP 8080) reverse proxy
+    # Respect X-Forwarded-Proto/Host from Render's edge HTTPS reverse proxy
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
     app.config.from_object(Config)
     if test_config:
@@ -32,20 +34,19 @@ def create_app(test_config=None, testing=False):
     app.register_blueprint(auth_bp)
     app.register_blueprint(user_bp)
     app.register_blueprint(admin_bp)
-    app.register_blueprint(eco_bp)
+    app.register_blueprint(tools_bp)
 
-    # In-memory station cache with 60-second TTL to avoid redundant queries on every request
-    _station_cache = {'time': 0, 'data': []}
+    # In-memory station cache with 120-second TTL to reduce MySQL load under Render concurrency
+    _station_cache = {'time': 0.0, 'data': []}
 
     @app.before_request
     def check_inactivity_timeout():
-        """Requirement 8: Auto log off after 5 minutes of inactivity."""
-        if request.path.startswith('/static'):
+        """Auto log off active sessions after 5 minutes of inactivity."""
+        if request.path.startswith('/static') or request.path == '/health':
             return
         if 'user_id' in session:
             now = time.time()
             last_activity = session.get('last_activity')
-            # 5 minutes = 300 seconds
             if last_activity and (now - last_activity > 300):
                 session.clear()
                 flash("You have been automatically logged out due to 5 minutes of inactivity.", "warning")
@@ -57,7 +58,7 @@ def create_app(test_config=None, testing=False):
         now = datetime.now()
         is_tatkal_open = now.time() >= dtime(10, 0)
         curr_time = time.time()
-        if curr_time - _station_cache['time'] > 60 or not _station_cache['data']:
+        if curr_time - _station_cache['time'] > 120 or not _station_cache['data']:
             try:
                 _station_cache['data'] = Station.query.order_by(Station.name).all() if db.engine else []
                 _station_cache['time'] = curr_time
@@ -85,26 +86,31 @@ def create_app(test_config=None, testing=False):
             'supported_languages': supported_langs,
             'current_lang': current_lang,
             'channel_mode': session.get('channel_mode', 'WEB'),
+            'app_version': APP_VERSION,
             't': t
         }
 
     @app.after_request
-    def apply_security_headers(response):
-        """Apply production OWASP security headers to all responses."""
+    def apply_security_and_cache_headers(response):
+        """Apply OWASP security headers and static asset browser caching for Render."""
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
         response.headers['X-XSS-Protection'] = '1; mode=block'
         response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+        if request.path.startswith('/static/'):
+            response.headers['Cache-Control'] = 'public, max-age=86400'
         return response
 
     @app.route('/health')
     def health_check():
-        """Production Health Check endpoint for load balancers & uptime monitors."""
+        """Render Health Check endpoint validating live database connectivity."""
         try:
             db.session.execute(db.text('SELECT 1'))
             return jsonify({
                 'status': 'healthy',
                 'database': 'connected',
+                'platform': 'render' if os.getenv('RENDER') else 'cloud',
+                'version': APP_VERSION,
                 'timestamp': datetime.now().isoformat()
             }), 200
         except Exception as e:
@@ -131,9 +137,8 @@ def create_app(test_config=None, testing=False):
 
     @app.cli.command('archive-transactions')
     @click.option('--days', default=5, help='Number of retention days (default: 5)')
-    @click.option('--purge', is_flag=True, default=False, help='Permanently delete instead of marking as archived')
+    @click.option('--purge', is_flag=True, default=False, help='Permanently delete instead of marking archived')
     def archive_transactions_command(days, purge):
-        """Retention Job: Archive or purge transaction records older than N days."""
         from services.booking_service import archive_or_purge_old_transactions
         count = archive_or_purge_old_transactions(retention_days=days, purge=purge)
         action = "Permanently purged" if purge else "Archived"
@@ -142,7 +147,6 @@ def create_app(test_config=None, testing=False):
     @app.cli.command('delete-old-history')
     @click.option('--days', default=5, help='Number of retention days (default: 5)')
     def delete_old_history_command(days):
-        """Requirement 1: Automatically delete history older than N days."""
         from services.booking_service import delete_old_booking_history
         count = delete_old_booking_history(days=days)
         click.echo(f"History Purge: Deleted {count} booking history records older than {days} days.")
@@ -150,61 +154,71 @@ def create_app(test_config=None, testing=False):
     @app.cli.command('auto-chart')
     @click.option('--hours', default=8, help='Hours before origin departure (default: 8)')
     def auto_chart_command(hours):
-        """Automated Charting: Trigger reservation charts for trains within N hours of departure."""
         from services.chart_service import check_and_auto_prepare_charts
         res = check_and_auto_prepare_charts(hours_before=hours)
         click.echo(f"Auto-Charting Completed: Generated {res['count']} reservation chart(s).")
 
+    # Startup initialization (bypassed in Render runtime when build.sh already ran flask db upgrade & seed_data.py)
     with app.app_context():
-        # Ensure Alembic migrations and any new tables are applied on connected MySQL/PostgreSQL
-        if os.environ.get('SKIP_CREATE_ALL', '0') != '1':
-            if not app.config.get('TESTING') and os.environ.get('AUTO_MIGRATE', '1') == '1':
+        if not app.config.get('TESTING') and os.environ.get('SKIP_CREATE_ALL', '0') != '1':
+            if os.environ.get('AUTO_MIGRATE', '1') == '1':
                 try:
                     from flask_migrate import upgrade as alembic_upgrade
                     alembic_upgrade()
                 except Exception:
                     pass
-            db.create_all()
-        # Safe idempotent startup initialization:
-        # Only seeds if database is completely uninitialized and not in test mode
+                db.create_all()
         if not app.config.get('TESTING') and os.environ.get('AUTO_SEED', '1') == '1':
             from seed_data import seed_if_empty
             seed_if_empty(app)
 
-    # Start automated background charting daemon (checks every 60s for trains 12h before departure)
     if not app.config.get('TESTING') and os.environ.get('DISABLE_AUTO_CHART', '0') != '1':
         _start_auto_chart_daemon(app)
 
     return app
 
+
+def _acquire_daemon_leader_lock():
+    """Ensure only one Gunicorn worker on Render Linux runs the 60s background chart daemon."""
+    try:
+        import fcntl
+        lock_file = open('/tmp/trainapp_autochart.lock', 'w')
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return lock_file
+    except ImportError:
+        return True
+    except Exception:
+        return None
+
+
 def _start_auto_chart_daemon(app):
-    """Background daemon thread to automatically create charts 8 hours before train departures and purge history >5 days."""
-    import threading
-    import time
+    """Background daemon thread running T-8h charting and 5-day retention cleanup every 60s."""
+    lock_handle = _acquire_daemon_leader_lock()
+    if lock_handle is None:
+        return
 
     def daemon_loop():
-        # Small initial delay to allow server initialization
-        time.sleep(5)
+        app._autochart_lock = lock_handle
+        time.sleep(8)
         while True:
             try:
                 with app.app_context():
                     from services.chart_service import check_and_auto_prepare_charts
                     from services.booking_service import delete_old_booking_history
-                    # Requirement 2: Auto-charting 8 hours before train departure
                     check_and_auto_prepare_charts(hours_before=8)
-                    # Requirement 1: Automatically delete history older than 5 days
                     delete_old_booking_history(days=5)
             except Exception:
                 pass
-            time.sleep(60)  # Check every 60 seconds
+            time.sleep(60)
 
     daemon_thread = threading.Thread(target=daemon_loop, daemon=True, name="AutoChartDaemon")
     daemon_thread.start()
 
-# Gunicorn entry point  (gunicorn "app:app")
+
+# Gunicorn entry point (gunicorn --config gunicorn.conf.py app:app)
 app = create_app()
 
 if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 8080))
+    port = int(os.environ.get('PORT', 5000))
     debug = os.environ.get('FLASK_DEBUG', '0') == '1'
     app.run(debug=debug, host='0.0.0.0', port=port)

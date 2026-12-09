@@ -1,28 +1,32 @@
 """
-Production Gunicorn Configuration for IRCTC TrainApp
+Render Production Gunicorn Configuration for IRCTC Train Booking Engine
+Tuned for 512MB+ Render Web Services with compact Aiven MySQL pooling.
 """
 import os
-import multiprocessing
 
-# Network binding (matches Dockerfile EXPOSE 8080 for Aiven Runtime HTTP routing)
-bind = f"0.0.0.0:{os.getenv('PORT', '8080')}"
+# Render dynamically assigns $PORT (defaults to 10000)
+bind = f"0.0.0.0:{os.getenv('PORT', '10000')}"
 
-# Worker processes: defaults to 2 to stay safely within managed Aiven MySQL connection limits
-workers = int(os.getenv('WEB_CONCURRENCY', max(2, min(2, multiprocessing.cpu_count()))))
-threads = int(os.getenv('GUNICORN_THREADS', 2))
+# Compact worker + threaded execution for Render memory & MySQL connection limits
+workers = int(os.getenv('WEB_CONCURRENCY', '2'))
+threads = int(os.getenv('GUNICORN_THREADS', '4'))
 worker_class = 'gthread'
 
+# Periodic worker recycling avoids long-running RSS growth
+max_requests = int(os.getenv('GUNICORN_MAX_REQUESTS', '1000'))
+max_requests_jitter = 100
+
 # Timeouts & Keep-Alive
-timeout = int(os.getenv('GUNICORN_TIMEOUT', 120))
-keepalive = int(os.getenv('GUNICORN_KEEPALIVE', 5))
+timeout = int(os.getenv('GUNICORN_TIMEOUT', '120'))
+keepalive = int(os.getenv('GUNICORN_KEEPALIVE', '5'))
 graceful_timeout = 30
 
-# Logging
+# Render captures stdout/stderr logs cleanly
 accesslog = '-'
 errorlog = '-'
 loglevel = os.getenv('GUNICORN_LOGLEVEL', 'info')
-access_log_format = '%(h)s %(l)s %(u)s %(t)s "%(r)s" %(s)s %(b)s "%(f)s" "%(a)s" (%(D)s µs)'
+access_log_format = '%(h)s %(l)s %(u)s %(t)s "%(r)s" %(s)s %(b)s (%(D)s us)'
 
-# Server Mechanics
+# Must remain False so each forked worker establishes its own SSL MySQL pool
 preload_app = False
 capture_output = True

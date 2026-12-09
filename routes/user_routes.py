@@ -18,7 +18,7 @@ from services.booking_service import (
 from services.cancellation_service import cancel_passengers, calculate_cancellation_refund
 from services.chart_service import opt_in_vikalp_for_booking
 from services.ticket_service import get_ticket_summary
-from services.ecosystem_service import get_or_create_wallet, get_or_create_loyalty_account
+from services.wallet_service import get_or_create_wallet
 
 user_bp = Blueprint('user', __name__)
 
@@ -55,15 +55,13 @@ def index():
 
 @user_bp.route('/rail-connect')
 def rail_connect_portal():
-    """IRCTC Rail Connect Mobile App Experience (DB-backed Quick Search, 11 Languages, & Services)."""
+    """IRCTC Rail Connect Mobile App Experience (DB-backed Quick Train Search & 11 Languages)."""
     stations = Station.query.order_by(Station.name).all()
     today = date.today()
     wallet = None
-    loyalty = None
     recent_bookings = []
     if session.get('user_id') and session.get('role') != 'admin':
         wallet = get_or_create_wallet(session['user_id'])
-        loyalty = get_or_create_loyalty_account(session['user_id'])
         recent_bookings = Booking.query.filter_by(user_id=session['user_id']).order_by(Booking.booking_time.desc()).limit(3).all()
 
     return render_template(
@@ -72,7 +70,6 @@ def rail_connect_portal():
         today_str=today.strftime('%Y-%m-%d'),
         max_date_str=(today + timedelta(days=MAX_ADVANCE_BOOKING_DAYS)).strftime('%Y-%m-%d'),
         wallet=wallet,
-        loyalty=loyalty,
         recent_bookings=recent_bookings
     )
 
@@ -336,14 +333,10 @@ def payment_mock():
     to_st = db.session.get(Station, pending['to_station_id'])
 
     wallet = get_or_create_wallet(session['user_id'])
-    loyalty = get_or_create_loyalty_account(session['user_id'])
     autopay_mandates = AutopayMandate.query.filter_by(user_id=session['user_id'], is_active=True).all()
 
     if request.method == 'POST':
         payment_method = request.form.get('payment_method', 'UPI')
-        redeem_pts = 0
-        if request.form.get('redeem_loyalty') == '1':
-            redeem_pts = int(request.form.get('loyalty_points_to_redeem', loyalty.points_balance) or 0)
 
         j_date = datetime.strptime(pending['journey_date'], '%Y-%m-%d').date()
         success, res = book_ticket(
@@ -361,8 +354,7 @@ def payment_mock():
             vikalp_opted=pending.get('vikalp_opted', False),
             vikalp_train_ids=pending.get('vikalp_train_ids', []),
             travel_insurance_opted=pending.get('insurance_opted', False),
-            nominee_name=pending.get('nominee_name'),
-            loyalty_points_to_redeem=redeem_pts
+            nominee_name=pending.get('nominee_name')
         )
 
         if success:
@@ -380,7 +372,6 @@ def payment_mock():
         from_st=from_st,
         to_st=to_st,
         wallet=wallet,
-        loyalty=loyalty,
         autopay_mandates=autopay_mandates
     )
 

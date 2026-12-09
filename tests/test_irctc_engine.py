@@ -9,9 +9,7 @@ from app import create_app
 from models import (
     db, User, Station, Train, RouteStation, CoachQuotaConfig, Booking, Passenger, ChartLog,
     Language, UiTranslation, VikalpSelection, MasterPassenger, Wallet, WalletTransaction,
-    AutopayMandate, InsurancePolicy, AssistantLog, CateringOutlet, MenuItem, CateringOrder,
-    StationFacility, FacilityBooking, TransportService, MultimodalBooking, Hotel, HotelBooking,
-    TourPackage, TourBooking, CreditCardProduct, UserLoyaltyAccount, RailMadadComplaint, utcnow
+    AutopayMandate, InsurancePolicy, AssistantLog, utcnow
 )
 from services.booking_service import (
     search_trains, get_class_availability, calculate_fare, book_ticket,
@@ -21,7 +19,7 @@ from services.cancellation_service import cancel_passengers, promote_rac_and_wl
 from services.chart_service import prepare_reservation_chart, opt_in_vikalp_for_booking
 from services.ticket_service import get_coach_bay_matrix, get_ticket_summary
 from services.i18n_service import clear_i18n_cache
-from seed_ecosystem import seed_ecosystem_data
+from seed_support import seed_train_support_data
 
 
 def _get_mysql_test_uri():
@@ -451,12 +449,12 @@ class TestIRCTCEngine(unittest.TestCase):
         self.assertEqual(resp_health.headers.get('X-Frame-Options'), 'SAMEORIGIN')
 
     # ==========================================================================
-    # NEW IRCTC COMPREHENSIVE ECOSYSTEM TESTS (ALL MYSQL BACKED)
+    # STREAMLINED TRAIN SUPPORT TOOLS, RENDER & I18N TESTS (MYSQL BACKED)
     # ==========================================================================
 
     def test_multilingual_11_languages_and_rail_connect(self):
         """Verify 11 Indian languages + English in DB, switching updates DB preference & UI, plus Rail Connect mobile portal."""
-        seed_ecosystem_data()
+        seed_train_support_data()
         self.assertGreaterEqual(Language.query.count(), 12)
 
         with self.client.session_transaction() as sess:
@@ -569,8 +567,8 @@ class TestIRCTCEngine(unittest.TestCase):
 
     def test_master_passengers_ewallet_autopay_and_insurance(self):
         """Verify Master List, Wallet zero-fee debit & refund, UPI AutoPay, and ₹10L Travel Insurance."""
-        from services.ecosystem_service import add_master_passenger, topup_wallet, create_autopay_mandate
-        mp = add_master_passenger(self.user_id, 'Saved Frequent Pax', 63, 'Female', 'Lower', 'Veg', 'Aadhaar', 'XXXX-1111')
+        from services.wallet_service import add_master_passenger, topup_wallet, create_autopay_mandate
+        mp = add_master_passenger(self.user_id, 'Saved Frequent Pax', 63, 'Female', 'Lower', 'Aadhaar', 'XXXX-1111')
         self.assertTrue(mp.is_senior_citizen)
 
         topup_wallet(self.user_id, 5000.0)
@@ -605,188 +603,83 @@ class TestIRCTCEngine(unittest.TestCase):
         db.session.refresh(booking.insurance_policy)
         self.assertEqual(booking.insurance_policy.status, 'CANCELLED')
 
-    def test_catering_food_on_track_and_pantry(self):
-        """Verify E-Catering PNR validation, outlet lookup, and persisted meal ordering."""
-        seed_ecosystem_data()
-        from services.ecosystem_service import verify_pnr_for_catering, place_catering_order, topup_wallet
+    def test_ask_disha_2_train_assistant(self):
+        """Verify Ask Disha 2.0 live DB queries for PNR Check, Train Search, e-Wallet, and Vikalp/Refunds."""
+        from services.wallet_service import topup_wallet
+        topup_wallet(self.user_id, 1500.0)
 
-        topup_wallet(self.user_id, 2000.0)
-        j_date = date.today() + timedelta(days=2)
-        ok, booking = book_ticket(
-            self.user_id, self.train_id, self.s1_id, self.s3_id, j_date, '3A', 'GN',
-            [{'name': 'Food Lover', 'age': 30, 'gender': 'Male'}]
-        )
-        self.assertTrue(ok)
-
-        b_ver, outlets, err = verify_pnr_for_catering(booking.pnr)
-        self.assertIsNotNone(b_ver)
-        self.assertGreater(len(outlets), 0)
-
-        outlet = outlets[0]
-        menu_item = outlet.menu_items[0]
-        ok_ord, msg, order = place_catering_order(
-            self.user_id, outlet.id, {menu_item.id: 2}, pnr=booking.pnr, payment_method='EWALLET'
-        )
-        self.assertTrue(ok_ord)
-        self.assertEqual(order.pnr, booking.pnr)
-        self.assertGreater(order.total_amount, 0.0)
-
-    def test_retiring_rooms_lounge_and_loyalty_card_perks(self):
-        """Verify PNR-gated Retiring Room, Co-Branded Card Loyalty points & Complimentary Lounge Pass redemption."""
-        seed_ecosystem_data()
-        from services.ecosystem_service import book_station_facility, apply_cobranded_card
-
-        j_date = date.today() + timedelta(days=2)
-        _, booking = book_ticket(
-            self.user_id, self.train_id, self.s1_id, self.s3_id, j_date, '3A', 'GN',
-            [{'name': 'Lounge Guest', 'age': 32, 'gender': 'Female'}]
-        )
-
-        room = StationFacility.query.filter_by(facility_type='RETIRING_ROOM').first()
-        # Reject invalid PNR on Retiring Room
-        ok_bad, msg_bad, _ = book_station_facility(
-            self.user_id, room.id, '0000000000', 'HOURLY', 3, datetime.now() + timedelta(hours=2)
-        )
-        self.assertFalse(ok_bad)
-
-        # Accept valid PNR on Retiring Room
-        ok_good, _, fb = book_station_facility(
-            self.user_id, room.id, booking.pnr, 'HOURLY', 3, datetime.now() + timedelta(hours=2)
-        )
-        self.assertTrue(ok_good)
-        self.assertEqual(fb.pnr, booking.pnr)
-
-        # Apply Co-Branded Credit Card -> receive bonus points & lounge passes
-        card = CreditCardProduct.query.first()
-        ok_card, _, acc = apply_cobranded_card(self.user_id, card.id)
-        self.assertTrue(ok_card)
-        self.assertGreater(acc.points_balance, 0)
-        self.assertGreater(acc.complimentary_lounge_passes, 0)
-        initial_passes = acc.complimentary_lounge_passes
-
-        # Redeem complimentary Executive Lounge pass (₹0)
-        lounge = StationFacility.query.filter_by(facility_type='EXECUTIVE_LOUNGE').first()
-        ok_lng, _, lb = book_station_facility(
-            self.user_id, lounge.id, booking.pnr, 'HOURLY', 2, datetime.now() + timedelta(hours=2),
-            payment_method='LOUNGE_PASS'
-        )
-        self.assertTrue(ok_lng)
-        self.assertEqual(lb.total_amount, 0.0)
-        db.session.refresh(acc)
-        self.assertEqual(acc.complimentary_lounge_passes, initial_passes - 1)
-
-        # Book train redeeming Loyalty Points for discounted / free ticket
-        pts_before = acc.points_balance
-        ok_pt_bk, bk_redeemed = book_ticket(
-            self.user_id, self.train_id, self.s1_id, self.s3_id, j_date + timedelta(days=1), '3A', 'GN',
-            [{'name': 'Loyalty Pax', 'age': 30, 'gender': 'Male'}],
-            loyalty_points_to_redeem=200
-        )
-        self.assertTrue(ok_pt_bk)
-        self.assertEqual(bk_redeemed.loyalty_points_used, 200)
-        self.assertGreater(bk_redeemed.loyalty_points_earned, 0)
-        db.session.refresh(acc)
-        self.assertNotEqual(acc.points_balance, pts_before)
-
-    def test_multimodal_air_bus_hotels_bharat_gaurav_luxury_trains(self):
-        """Verify Air (₹50L Insurance), Bus, Hotels, Bharat Gaurav & Luxury Trains persisted in MySQL."""
-        seed_ecosystem_data()
-        from services.ecosystem_service import book_transport_service, book_hotel, book_tour_package
-
-        flight = TransportService.query.filter_by(mode='FLIGHT_DOMESTIC').first()
-        ok_f, _, mb = book_transport_service(self.user_id, flight.id, date.today() + timedelta(days=3), 'Flyer Name', 30, 'Male', 1)
-        self.assertTrue(ok_f)
-        self.assertIsNotNone(mb.insurance_certificate_no)
-        self.assertTrue(mb.insurance_certificate_no.startswith('AIR50L'))
-
-        hotel = Hotel.query.first()
-        ok_h, _, hb = book_hotel(self.user_id, hotel.id, date.today() + timedelta(days=2), date.today() + timedelta(days=4), 1, 2, 'Hotel Guest')
-        self.assertTrue(ok_h)
-        self.assertEqual(hb.nights, 2)
-
-        lux = TourPackage.query.filter_by(category='LUXURY_TRAIN').first()
-        ok_t, _, tb = book_tour_package(self.user_id, lux.id, 2, 'Royal Traveler', 'Presidential Royal Suite')
-        self.assertTrue(ok_t)
-        self.assertGreater(tb.total_fare, lux.price_per_person * 2)
-
-    def test_rail_madad_and_ask_disha_2_assistant(self):
-        """Verify Rail Madad complaint routing + Admin resolution, and Ask Disha 2.0 live DB queries."""
         j_date = date.today() + timedelta(days=2)
         _, b = book_ticket(
             self.user_id, self.train_id, self.s1_id, self.s3_id, j_date, '3A', 'GN',
             [{'name': 'Disha User', 'age': 30, 'gender': 'Male'}]
         )
 
-        # 1. Submit emergency Rail Madad ticket via route
-        resp_rm = self.client.post('/rail-madad', data={
-            'incident_category': 'Medical Emergency',
-            'priority': 'EMERGENCY',
-            'pnr': b.pnr,
-            'description': 'High fever assistance needed immediately',
-            'contact_phone': '9840123456'
-        }, follow_redirects=True)
-        self.assertEqual(resp_rm.status_code, 200)
-        comp = RailMadadComplaint.query.filter_by(pnr=b.pnr).first()
-        self.assertIsNotNone(comp)
-        self.assertEqual(comp.priority, 'EMERGENCY')
-
-        # 2. Ask Disha 2.0 Chat API: PNR Check + Train Search
+        # 1. PNR Check via Ask Disha 2.0
         resp_pnr = self.client.post('/api/ask-disha/chat', json={'message': f'Check PNR {b.pnr}'})
         self.assertEqual(resp_pnr.status_code, 200)
         data_pnr = resp_pnr.get_json()
         self.assertEqual(data_pnr['intent'], 'PNR_CHECK')
         self.assertIn(b.pnr, data_pnr['reply'])
 
+        # 2. Train Search via Ask Disha 2.0
         resp_srch = self.client.post('/api/ask-disha/chat', json={'message': 'Trains from New Delhi to Prayagraj tomorrow'})
         self.assertEqual(resp_srch.status_code, 200)
         data_srch = resp_srch.get_json()
         self.assertEqual(data_srch['intent'], 'TRAIN_SEARCH')
         self.assertGreater(len(data_srch['cards']), 0)
-        self.assertGreaterEqual(AssistantLog.query.count(), 2)
 
-        # 3. Admin Ecosystem Operations Console resolution
+        # 3. Authenticated Wallet Balance Check + Vikalp FAQ
         with self.client.session_transaction() as sess:
-            sess['user_id'] = self.admin_id
-            sess['role'] = 'admin'
-            sess['username'] = 'admin'
+            sess['user_id'] = self.user_id
+            sess['username'] = 'testuser'
+            sess['role'] = 'user'
 
-        resp_eco_admin = self.client.post('/admin/ecosystem', data={
-            'action': 'update_complaint',
-            'complaint_id': comp.id,
-            'status': 'RESOLVED',
-            'admin_remarks': 'Doctor attended at next station.'
-        }, follow_redirects=True)
-        self.assertEqual(resp_eco_admin.status_code, 200)
-        db.session.refresh(comp)
-        self.assertEqual(comp.status, 'RESOLVED')
+        resp_wallet = self.client.post('/api/ask-disha/chat', json={'message': 'Check my wallet balance'})
+        self.assertEqual(resp_wallet.status_code, 200)
+        self.assertEqual(resp_wallet.get_json()['intent'], 'WALLET_CHECK')
+        self.assertGreaterEqual(AssistantLog.query.count(), 3)
 
-    def test_all_ecosystem_routes_render_cleanly(self):
-        """Render smoke test verifying every UI template loads cleanly with live MySQL data."""
-        seed_ecosystem_data()
+    def test_all_train_and_admin_routes_render_cleanly(self):
+        """Render smoke test verifying every train/admin page loads 200 and removed non-train routes return 404."""
+        seed_train_support_data()
         with self.client.session_transaction() as sess:
             sess['user_id'] = self.user_id
             sess['username'] = 'testuser'
             sess['role'] = 'user'
 
         for path in [
-            '/', '/rail-connect', '/chart-vacancy', '/master-passengers',
-            '/wallet', '/catering', '/stays', '/air-bus', '/hotels',
-            '/tourism', '/loyalty', '/rail-madad'
+            '/', '/rail-connect', '/chart-vacancy', '/pnr',
+            '/train-schedule', '/my-bookings', '/master-passengers', '/wallet', '/health'
         ]:
             resp = self.client.get(path)
             self.assertEqual(resp.status_code, 200, f"Failed rendering {path}")
+
+        # Verify all non-train booking portals have been cleanly removed
+        for removed_path in ['/catering', '/stays', '/air-bus', '/hotels', '/tourism', '/loyalty', '/rail-madad']:
+            resp_404 = self.client.get(removed_path)
+            self.assertEqual(resp_404.status_code, 404, f"Expected 404 for removed route {removed_path}")
 
         with self.client.session_transaction() as sess:
             sess['user_id'] = self.admin_id
             sess['username'] = 'admin'
             sess['role'] = 'admin'
+            sess['is_admin'] = True
 
-        resp_admin_eco = self.client.get('/admin/ecosystem')
-        self.assertEqual(resp_admin_eco.status_code, 200)
+        for admin_path in [
+            '/admin/dashboard', '/admin/trains', '/admin/stations',
+            '/admin/chart', '/admin/bookings', '/admin/users', '/admin/policies'
+        ]:
+            resp_adm = self.client.get(admin_path)
+            self.assertEqual(resp_adm.status_code, 200, f"Failed rendering {admin_path}")
 
-    def test_aiven_runtime_mysql_uri_normalization(self):
-        """Verify Aiven Runtime injected MySQL credential URI (?ssl-mode=REQUIRED & /defaultdb) normalizes safely."""
+        self.assertEqual(self.client.get('/admin/ecosystem').status_code, 404)
+
+    def test_render_config_and_mysql_uri_normalization(self):
+        """Verify Render port defaults, compact pool tuning, and MySQL URI (?ssl-mode=REQUIRED) normalization."""
         from config import resolve_database_uri
+        self.assertEqual(Config.PORT, int(os.getenv('PORT', 10000)))
+        self.assertTrue(Config.SQLALCHEMY_ENGINE_OPTIONS['pool_use_lifo'])
+
         uri = resolve_database_uri({
             'DATABASE_URL': 'mysql://avnadmin:pass123@mysql-demo.h.aivencloud.com:26919/defaultdb?ssl-mode=REQUIRED',
             'MYSQL_DATABASE': 'TrainApp',
@@ -796,7 +689,7 @@ class TestIRCTCEngine(unittest.TestCase):
             'mysql+mysqlconnector://avnadmin:pass123@mysql-demo.h.aivencloud.com:26919/TrainApp?ssl_disabled=False'
         )
         uri_disabled = resolve_database_uri({
-            'AIVEN_MYSQL_URI': 'mysql://avnadmin:pass123@mysql-demo.h.aivencloud.com:26919/TrainApp?ssl-mode=DISABLED',
+            'MYSQL_URL': 'mysql://avnadmin:pass123@mysql-demo.h.aivencloud.com:26919/TrainApp?ssl-mode=DISABLED',
         })
         self.assertEqual(
             uri_disabled,

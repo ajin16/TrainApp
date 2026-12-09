@@ -13,30 +13,14 @@ NON_USER_TABLES = [
     'vikalp_selections',
     'insurance_policies',
     'passengers',
-    'catering_order_items',
-    'catering_orders',
-    'facility_bookings',
-    'multimodal_bookings',
-    'hotel_bookings',
-    'tour_bookings',
-    'loyalty_transactions',
-    'user_loyalty_accounts',
     'wallet_transactions',
     'wallets',
     'autopay_mandates',
     'master_passengers',
     'assistant_logs',
-    'rail_madad_complaints',
     'bookings',
     'coach_quota_configs',
     'route_stations',
-    'menu_items',
-    'catering_outlets',
-    'station_facilities',
-    'transport_services',
-    'hotels',
-    'tour_packages',
-    'credit_card_products',
     'ui_translations',
     'languages',
     'trains',
@@ -75,12 +59,12 @@ def seed_if_empty(app=None):
     if not is_database_seeded():
         print("[Database Init] Unpopulated railway tables detected. Running KL/TN/KA IRCTC seed...")
         return seed(app=app, force=False)
-    print("[Database Init] Core database already initialized. Checking ecosystem tables...")
+    print("[Database Init] Core database already initialized. Checking train support tables...")
     try:
-        from seed_ecosystem import seed_ecosystem_if_empty
-        seed_ecosystem_if_empty()
+        from seed_support import seed_train_support_if_empty
+        seed_train_support_if_empty()
     except Exception as e:
-        print(f"[Ecosystem Init] Skipped ecosystem check: {e}")
+        print(f"[Train Support Init] Skipped check: {e}")
     return False
 
 
@@ -1830,7 +1814,6 @@ def build_data(app=None, force=False):
                         gateway_fee=0.0 if pm in ('UPI', 'UPI_AUTOPAY', 'EWALLET') else round(fare * 0.015, 2),
                         travel_insurance_opted=ins_opted,
                         insurance_premium=round(0.45 * chunk, 2) if ins_opted else 0.0,
-                        loyalty_points_earned=max(1, int(fare // 100)),
                     )
                     pax_list = []
                     for _ in range(chunk):
@@ -1986,7 +1969,6 @@ def build_data(app=None, force=False):
                             vikalp_opted=vikalp_opted,
                             travel_insurance_opted=ins_opted,
                             insurance_premium=round(0.45 * chunk, 2) if ins_opted else 0.0,
-                            loyalty_points_earned=max(1, int(fare // 100)),
                         )
 
                         pax_objs = []
@@ -2065,7 +2047,6 @@ def build_data(app=None, force=False):
                             booking_channel='RAIL_CONNECT_APP',
                             payment_method='UPI_AUTOPAY',
                             gateway_fee=0.0,
-                            loyalty_points_earned=max(2, int(tq_fare // 100)),
                         )
                         tq_pax = []
                         for k in range(1, 3):
@@ -2089,8 +2070,8 @@ def build_data(app=None, force=False):
 
         print(f"--> Real-World Seeding Complete! Bookings: {total_bookings} | Passengers: {total_pax} (CNF: {total_cnf}, RAC: {total_rac}, WL: {total_wl})")
 
-        from seed_ecosystem import seed_ecosystem_data
-        seed_ecosystem_data()
+        from seed_support import seed_train_support_data
+        seed_train_support_data()
         return True
 
 

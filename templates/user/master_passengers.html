@@ -39,28 +39,17 @@
                                 </select>
                             </div>
                         </div>
-                        <div class="row g-2 mb-3">
-                            <div class="col-6">
-                                <label class="form-label small fw-bold">Berth Preference</label>
-                                <select name="berth_preference" class="form-select">
-                                    <option value="No Preference">No Preference</option>
-                                    <option value="Lower">Lower</option>
-                                    <option value="Middle">Middle</option>
-                                    <option value="Upper">Upper</option>
-                                    <option value="Side Lower">Side Lower</option>
-                                    <option value="Side Upper">Side Upper</option>
-                                    <option value="Window">Window</option>
-                                </select>
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label small fw-bold">Meal Pref.</label>
-                                <select name="food_preference" class="form-select">
-                                    <option value="Veg">Veg</option>
-                                    <option value="Non-Veg">Non-Veg</option>
-                                    <option value="Jain">Jain</option>
-                                    <option value="No Food">No Food</option>
-                                </select>
-                            </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Berth Preference</label>
+                            <select name="berth_preference" class="form-select">
+                                <option value="No Preference">No Preference</option>
+                                <option value="Lower">Lower</option>
+                                <option value="Middle">Middle</option>
+                                <option value="Upper">Upper</option>
+                                <option value="Side Lower">Side Lower</option>
+                                <option value="Side Upper">Side Upper</option>
+                                <option value="Window">Window</option>
+                            </select>
                         </div>
                         <div class="row g-2 mb-3">
                             <div class="col-5">
@@ -99,7 +88,6 @@
                                         <th>Name</th>
                                         <th>Age / Gender</th>
                                         <th>Berth</th>
-                                        <th>Food</th>
                                         <th>Govt ID</th>
                                         <th class="text-end">Action</th>
                                     </tr>
@@ -113,7 +101,6 @@
                                         </td>
                                         <td>{{ mp.age }} / {{ mp.gender }}</td>
                                         <td><span class="badge bg-light text-dark border">{{ mp.berth_preference }}</span></td>
-                                        <td>{{ mp.food_preference }}</td>
                                         <td><small class="text-muted">{{ mp.id_card_type }}: {{ mp.id_card_number or '--' }}</small></td>
                                         <td class="text-end">
                                             <form method="POST" class="d-inline">

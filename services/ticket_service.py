@@ -152,6 +152,4 @@ def get_ticket_summary(booking):
         'travel_insurance_opted': booking.travel_insurance_opted,
         'insurance_premium': booking.insurance_premium,
         'insurance_policy': booking.insurance_policy,
-        'loyalty_points_used': booking.loyalty_points_used,
-        'loyalty_points_earned': booking.loyalty_points_earned
     }

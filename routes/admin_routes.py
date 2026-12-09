@@ -1,9 +1,7 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash, session, jsonify
 from datetime import datetime, date, timedelta, time
 from models import (
-    db, Train, Station, RouteStation, CoachQuotaConfig, Booking, Passenger, ChartLog, User,
-    VikalpSelection, CateringOrder, FacilityBooking, MultimodalBooking, HotelBooking, TourBooking,
-    InsurancePolicy, UserLoyaltyAccount, RailMadadComplaint, utcnow
+    db, Train, Station, RouteStation, CoachQuotaConfig, Booking, Passenger, ChartLog, User, utcnow
 )
 from services.chart_service import (
     prepare_reservation_chart,
@@ -15,7 +13,6 @@ from services.chart_service import (
 from services.cancellation_service import cancel_passengers, calculate_cancellation_refund
 from services.booking_service import archive_or_purge_old_transactions, delete_old_booking_history
 from services.ticket_service import get_ticket_summary
-from services.ecosystem_service import update_rail_madad_complaint
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/admin')
 
@@ -501,63 +498,5 @@ def policies():
         total_charts_all_time=total_charts_all_time,
         auto_chart_hours=AUTO_CHART_HOURS_BEFORE,
         retention_days=5
-    )
-
-
-@admin_bp.route('/ecosystem', methods=['GET', 'POST'])
-@admin_required
-def ecosystem_console():
-    """
-    Central Ecosystem Operations Console:
-    Manage Rail Madad 24/7 Grievances, E-Catering Orders, Station Stays & Lounges,
-    Vikalp Alternate Transfers, Tourism/Air/Bus/Hotel Bookings & Loyalty Analytics.
-    """
-    if request.method == 'POST':
-        action = request.form.get('action')
-        if action == 'update_complaint':
-            comp_id = request.form.get('complaint_id')
-            new_status = request.form.get('status', 'IN_PROGRESS')
-            remarks = request.form.get('admin_remarks', '')
-            unit = request.form.get('assigned_unit', '')
-            ok, msg = update_rail_madad_complaint(comp_id, new_status, remarks, unit)
-            flash(msg, "success" if ok else "danger")
-        elif action == 'update_catering_status':
-            order_id = request.form.get('order_id', type=int)
-            new_st = request.form.get('status', 'DELIVERED')
-            order = db.session.get(CateringOrder, order_id)
-            if order:
-                order.status = new_st
-                db.session.commit()
-                flash(f"Catering order {order.order_ref} updated to {new_st}.", "success")
-        return redirect(url_for('admin.ecosystem_console'))
-
-    complaints = RailMadadComplaint.query.order_by(RailMadadComplaint.created_at.desc()).limit(30).all()
-    catering_orders = CateringOrder.query.order_by(CateringOrder.created_at.desc()).limit(25).all()
-    facility_bookings = FacilityBooking.query.order_by(FacilityBooking.created_at.desc()).limit(20).all()
-    vikalp_list = VikalpSelection.query.order_by(VikalpSelection.created_at.desc()).limit(20).all()
-    tour_bookings = TourBooking.query.order_by(TourBooking.created_at.desc()).limit(15).all()
-    multimodal_bookings = MultimodalBooking.query.order_by(MultimodalBooking.created_at.desc()).limit(15).all()
-    hotel_bookings = HotelBooking.query.order_by(HotelBooking.created_at.desc()).limit(15).all()
-
-    metrics = {
-        'open_complaints': RailMadadComplaint.query.filter(RailMadadComplaint.status != 'RESOLVED').count(),
-        'catering_count': CateringOrder.query.count(),
-        'stays_count': FacilityBooking.query.count(),
-        'vikalp_count': VikalpSelection.query.count(),
-        'insurance_count': InsurancePolicy.query.filter_by(status='ACTIVE').count(),
-        'cardholders_count': UserLoyaltyAccount.query.filter(UserLoyaltyAccount.card_product_id.isnot(None)).count(),
-        'tourism_count': TourBooking.query.count() + MultimodalBooking.query.count() + HotelBooking.query.count()
-    }
-
-    return render_template(
-        'admin/ecosystem.html',
-        complaints=complaints,
-        catering_orders=catering_orders,
-        facility_bookings=facility_bookings,
-        vikalp_list=vikalp_list,
-        tour_bookings=tour_bookings,
-        multimodal_bookings=multimodal_bookings,
-        hotel_bookings=hotel_bookings,
-        metrics=metrics
     )
 

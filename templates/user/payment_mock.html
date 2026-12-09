@@ -106,22 +106,6 @@
                     <form method="POST" action="{{ url_for('user.payment_mock') }}">
                         <input type="hidden" name="payment_method" id="paymentMethodInput" value="EWALLET">
 
-                        <!-- Loyalty Points Redemption Box (from MySQL) -->
-                        {% if loyalty and loyalty.points_balance > 0 %}
-                        <div class="card border border-warning bg-warning-subtle mb-4 p-3 rounded-3">
-                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="redeemLoyaltyCheck" name="redeem_loyalty" value="1">
-                                    <label class="form-check-label small fw-bold text-dark" for="redeemLoyaltyCheck">
-                                        <i class="fa-solid fa-award text-warning me-1"></i>
-                                        Redeem IRCTC Loyalty Points for Free/Discounted Rail Travel (Available: {{ loyalty.points_balance }} pts = ₹{{ loyalty.points_balance }})
-                                    </label>
-                                </div>
-                                <input type="hidden" name="loyalty_points_to_redeem" value="{{ loyalty.points_balance }}">
-                            </div>
-                        </div>
-                        {% endif %}
-
                         <!-- Payment Option Tabs -->
                         <h6 class="fw-bold text-secondary mb-2"><i class="fa-solid fa-credit-card me-1 text-primary"></i> Select Payment Method:</h6>
                         <ul class="nav nav-pills nav-fill mb-3 gap-1" id="paymentTabs" role="tablist">
@@ -163,7 +147,7 @@
                                 {% if wallet.balance < pending.total_fare %}
                                     <div class="alert alert-warning small mt-2 mb-0 py-2">
                                         Wallet balance is below ₹{{ "%.2f"|format(pending.total_fare) }}.
-                                        <a href="{{ url_for('eco.wallet_portal') }}" class="fw-bold text-primary">Top-Up e-Wallet Now</a> or use UPI AutoPay / BHIM UPI.
+                                        <a href="{{ url_for('tools.wallet_portal') }}" class="fw-bold text-primary">Top-Up e-Wallet Now</a> or use UPI AutoPay / BHIM UPI.
                                     </div>
                                 {% endif %}
                             </div>
@@ -183,7 +167,7 @@
                                     {% endfor %}
                                 {% else %}
                                     <div class="small text-warning">
-                                        No active UPI AutoPay mandate configured. <a href="{{ url_for('eco.wallet_portal') }}" class="fw-bold">Setup UPI AutoPay Mandate</a> or pay via BHIM UPI.
+                                        No active UPI AutoPay mandate configured. <a href="{{ url_for('tools.wallet_portal') }}" class="fw-bold">Setup UPI AutoPay Mandate</a> or pay via BHIM UPI.
                                     </div>
                                 {% endif %}
                             </div>

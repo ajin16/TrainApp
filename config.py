@@ -4,15 +4,15 @@ from datetime import timedelta
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from dotenv import load_dotenv
 
-# Load environment variables from .env file (if present)
+# Load environment variables from local .env when running locally (Render injects env vars natively)
 basedir = Path(__file__).resolve().parent
 load_dotenv(basedir / '.env')
 
 
 def resolve_database_uri(env=None):
     """
-    Build and normalize the SQLAlchemy database URI from Aiven Runtime,
-    Aiven for MySQL service credentials, or standard MYSQL_* variables.
+    Build and normalize the SQLAlchemy URI from Render DATABASE_URL or
+    cloud MySQL credentials (MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE).
     """
     e = env if env is not None else os.environ
 
@@ -28,10 +28,8 @@ def resolve_database_uri(env=None):
 
     raw_url = (
         e.get('DATABASE_URL') or
-        e.get('MYSQL_SERVICE_URI') or
-        e.get('AIVEN_MYSQL_URI') or
-        e.get('MYSQL_URI') or
         e.get('MYSQL_URL') or
+        e.get('MYSQL_URI') or
         e.get('DATABASE_URI') or
         e.get('SQLALCHEMY_DATABASE_URI')
     )
@@ -47,11 +45,9 @@ def resolve_database_uri(env=None):
         if raw_url.startswith('mysql+mysqlconnector://'):
             parts = urlsplit(raw_url)
             path = parts.path
-            # Allow overriding Aiven's default `/defaultdb` URI path with MYSQL_DATABASE (e.g., `TrainApp`)
             if mysql_database and path in ('', '/', '/defaultdb'):
                 path = f"/{mysql_database}"
 
-            # Translate libmysql/Aiven `?ssl-mode=REQUIRED` into mysql-connector's `?ssl_disabled=False`
             query_items = []
             has_ssl_disabled = False
             inferred_ssl_disabled = ssl_disabled_env
@@ -88,22 +84,26 @@ def resolve_database_uri(env=None):
     ]
     raise RuntimeError(
         f"Database connection configuration missing ({', '.join(missing)})! "
-        "Connect your Aiven for MySQL service to generate DATABASE_URL or set MYSQL_HOST, "
-        "MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD, and MYSQL_DATABASE in Aiven Runtime Environment Variables."
+        "Set DATABASE_URL or MYSQL_HOST, MYSQL_PORT, MYSQL_USER, MYSQL_PASSWORD, and MYSQL_DATABASE "
+        "in your Render Service Environment Variables."
     )
 
 
 class Config:
-    # Flask Secret Key
+    IS_RENDER = bool(os.getenv('RENDER'))
     SECRET_KEY = os.getenv('SECRET_KEY', 'dev-secret-key-change-in-production')
 
-    # Session security configuration (auto-enforces 5-min inactivity timeout + HTTPS cookie safety behind Aiven proxy)
+    # Session security (HTTPS cookie default enabled automatically on Render)
     PERMANENT_SESSION_LIFETIME = timedelta(minutes=5)
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'
-    SESSION_COOKIE_SECURE = os.getenv('SESSION_COOKIE_SECURE', 'False').lower() in ('true', '1')
+    _cookie_secure_default = 'True' if IS_RENDER else 'False'
+    SESSION_COOKIE_SECURE = os.getenv('SESSION_COOKIE_SECURE', _cookie_secure_default).lower() in ('true', '1')
 
-    # MySQL connection parameters (loaded from Aiven Runtime / environment variables)
+    # Browser caching for CSS / JS static assets
+    SEND_FILE_MAX_AGE_DEFAULT = int(os.getenv('SEND_FILE_MAX_AGE_DEFAULT', '86400'))
+
+    # Cloud MySQL parameters
     MYSQL_HOST = os.getenv('MYSQL_HOST') or os.getenv('MYSQLHOST') or os.getenv('DB_HOST')
     MYSQL_USER = os.getenv('MYSQL_USER') or os.getenv('MYSQLUSER') or os.getenv('DB_USER')
     MYSQL_PORT = os.getenv('MYSQL_PORT') or os.getenv('MYSQLPORT') or os.getenv('DB_PORT') or '3306'
@@ -117,14 +117,15 @@ class Config:
     SQLALCHEMY_DATABASE_URI = resolve_database_uri()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    # Resilient cloud connection pooling (compact defaults suited for Aiven MySQL plans)
+    # Compact, cloud-resilient pool tuned for Render workers + Aiven MySQL
     SQLALCHEMY_ENGINE_OPTIONS = {
         'pool_recycle': int(os.getenv('DB_POOL_RECYCLE', '280')),
         'pool_pre_ping': True,
-        'pool_size': int(os.getenv('DB_POOL_SIZE', '5')),
-        'max_overflow': int(os.getenv('DB_MAX_OVERFLOW', '5')),
+        'pool_use_lifo': True,
+        'pool_size': int(os.getenv('DB_POOL_SIZE', '4')),
+        'max_overflow': int(os.getenv('DB_MAX_OVERFLOW', '4')),
         'pool_timeout': int(os.getenv('DB_POOL_TIMEOUT', '30')),
     }
 
-    # Container HTTP listening port (Aiven Runtime extracts port 8080 from Dockerfile EXPOSE)
-    PORT = int(os.getenv('PORT', 8080))
+    # Render web server port (Render injects $PORT=10000 by default)
+    PORT = int(os.getenv('PORT', 10000))
