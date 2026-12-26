@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}System Policies Console — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <h3 class="fw-bold mb-4"><i class="fa-solid fa-gears text-primary me-2"></i>Operational Policies & Retention Console</h3>
+
+  <div class="row g-4">
+    <!-- Policy 1: ARP & Tatkal -->
+    <div class="col-md-4">
+      <div class="rc-card p-4 h-100">
+        <h5 class="fw-bold mb-2">Reservation Rules</h5>
+        <ul class="small text-muted ps-3 mb-0">
+          <li><strong>ARP Window:</strong> {{ arp_days }} days in advance</li>
+          <li><strong>Tatkal / Prem. Tatkal:</strong> 10:00 AM IST daily for tomorrow</li>
+          <li><strong>Tatkal Pool:</strong> 30% dedicated capacity</li>
+          <li><strong>Session Timeout:</strong> 5 minutes (300s) idle</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Policy 2: T-8h Auto Chart -->
+    <div class="col-md-4">
+      <div class="rc-card p-4 h-100 d-flex flex-column justify-content-between">
+        <div>
+          <h5 class="fw-bold mb-2">T-{{ auto_chart_hours }}h Automated Charting</h5>
+          <p class="small text-muted mb-2">Background daemon polls every 60s (`AutoChartDaemon`) with single-leader lock.</p>
+          <div class="fs-5 fw-bold text-primary mb-3">{{ total_charts }} Chart(s) Prepared</div>
+        </div>
+        <form method="POST" action="{{ url_for('admin.policies') }}">
+          <input type="hidden" name="action" value="run_auto_chart">
+          <button type="submit" class="btn btn-cobalt w-100">Trigger T-{{ auto_chart_hours }}h Auto-Chart</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Policy 3: 5-Day Retention -->
+    <div class="col-md-4">
+      <div class="rc-card p-4 h-100 d-flex flex-column justify-content-between">
+        <div>
+          <h5 class="fw-bold mb-2">5-Day Booking Retention</h5>
+          <div class="small text-muted mb-2">
+            Pending Archive (&gt;5d): <strong>{{ pending_archive }}</strong><br>
+            Archived Records: <strong>{{ archived_count }}</strong>
+          </div>
+        </div>
+        <div class="d-flex flex-column gap-2">
+          <form method="POST" action="{{ url_for('admin.policies') }}">
+            <input type="hidden" name="action" value="run_retention_archive">
+            <button type="submit" class="btn btn-outline-primary w-100">Archive Old (&gt;5 Days)</button>
+          </form>
+          <form method="POST" action="{{ url_for('admin.policies') }}">
+            <input type="hidden" name="action" value="run_retention_purge">
+            <button type="submit" class="btn btn-outline-danger w-100">Purge Old (&gt;5 Days)</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

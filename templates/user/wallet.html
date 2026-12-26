@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}IRCTC e-Wallet & UPI AutoPay — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="row g-4">
+    <!-- Wallet Balance & Top-up -->
+    <div class="col-lg-5">
+      <div class="rc-card p-4 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small text-uppercase fw-bold text-primary">Verified IRCTC e-Wallet</span>
+          <span class="badge bg-success">KYC Verified</span>
+        </div>
+        <div class="display-5 fw-bold text-primary mb-1">₹{{ "%.2f"|format(wallet.balance) }}</div>
+        <div class="small text-muted font-mono mb-4">Account ID: {{ wallet.ewallet_id }}</div>
+
+        <form method="POST" action="{{ url_for('tools.wallet') }}">
+          <input type="hidden" name="action" value="topup">
+          <label class="form-label small fw-semibold">Add Funds (₹1 – ₹50,000)</label>
+          <div class="input-group">
+            <span class="input-group-text">₹</span>
+            <input type="number" name="amount" class="form-control" min="1" max="50000" step="1" placeholder="e.g. 2000" required>
+            <button type="submit" class="btn btn-saffron">Top Up</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- UPI AutoPay Mandates -->
+      <div class="rc-card p-4">
+        <h5 class="fw-bold mb-3"><i class="fa-solid fa-rotate text-primary me-2"></i>NPCI UPI AutoPay Mandates</h5>
+        <form method="POST" action="{{ url_for('tools.wallet') }}" class="mb-4">
+          <input type="hidden" name="action" value="add_mandate">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">UPI VPA *</label>
+            <input type="text" name="upi_id" class="form-control" placeholder="name@okaxis" required>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-7">
+              <label class="form-label small fw-semibold">Bank / PSP *</label>
+              <input type="text" name="bank_name" class="form-control" placeholder="HDFC UPI AutoPay" required>
+            </div>
+            <div class="col-5">
+              <label class="form-label small fw-semibold">Max Limit (₹)</label>
+              <input type="number" name="max_limit" class="form-control" value="15000" min="500" max="100000">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-cobalt w-100">Authorize AutoPay Mandate</button>
+        </form>
+
+        {% for m in mandates %}
+          <div class="border rounded-3 p-2 px-3 mb-2 d-flex justify-content-between align-items-center bg-light">
+            <div>
+              <div class="fw-bold small">{{ m.upi_id }} <span class="badge bg-{% if m.is_active %}success{% else %}secondary{% endif %} ms-1">{% if m.is_active %}Active{% else %}Paused{% endif %}</span></div>
+              <small class="text-muted font-mono">{{ m.mandate_ref }} &bull; Limit ₹{{ "%.0f"|format(m.max_limit) }}</small>
+            </div>
+            <form method="POST" action="{{ url_for('tools.wallet') }}">
+              <input type="hidden" name="action" value="toggle_mandate">
+              <input type="hidden" name="mandate_id" value="{{ m.id }}">
+              <button type="submit" class="btn btn-sm btn-outline-primary">
+                {% if m.is_active %}Pause{% else %}Activate{% endif %}
+              </button>
+            </form>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Wallet Ledger -->
+    <div class="col-lg-7">
+      <div class="rc-card p-4">
+        <h5 class="fw-bold mb-3"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>Transaction Ledger (Latest 25)</h5>
+        {% if transactions %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Ref / Time</th>
+                  <th>Type</th>
+                  <th>Description</th>
+                  <th class="text-end">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for tx in transactions %}
+                  <tr>
+                    <td>
+                      <div class="font-mono small fw-semibold">{{ tx.tx_ref }}</div>
+                      <small class="text-muted">{{ tx.created_at.strftime('%d-%b %H:%M') }}</small>
+                    </td>
+                    <td>
+                      <span class="badge bg-{% if tx.tx_type == 'DEBIT' %}danger{% elif tx.tx_type == 'REFUND' %}info text-dark{% else %}success{% endif %}">
+                        {{ tx.tx_type }}
+                      </span>
+                    </td>
+                    <td class="small">
+                      {{ tx.description }}
+                      {% if tx.reference_pnr %}<div class="font-mono text-muted">PNR: {{ tx.reference_pnr }}</div>{% endif %}
+                    </td>
+                    <td class="text-end fw-bold {% if tx.tx_type == 'DEBIT' %}text-danger{% else %}text-success{% endif %}">
+                      {% if tx.tx_type == 'DEBIT' %}-{% else %}+{% endif %}₹{{ "%.2f"|format(tx.amount) }}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No wallet transactions recorded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

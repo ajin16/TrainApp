@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="{{ current_lang or 'en' }}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}IRCTC RailCloud — Indian Railways Reservation{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+  <!-- Top Utility Bar -->
+  <div class="rc-utility-bar py-1 no-print">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="d-flex align-items-center gap-3">
+        <span><i class="fa-solid fa-shield-halved text-success me-1"></i>TLS Cloud PostgreSQL</span>
+        <span class="d-none d-sm-inline"><i class="fa-solid fa-calendar-check text-warning me-1"></i>ARP: {{ arp_max_days }} Days</span>
+        <span class="d-none d-md-inline"><i class="fa-solid fa-clock text-info me-1"></i>Tatkal: 10:00 AM IST</span>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        {% if session.get('role') != 'admin' %}
+          <a href="{{ url_for('tools.channel_mode', mode='RAIL_CONNECT_APP' if channel_mode != 'RAIL_CONNECT_APP' else 'WEB') }}"
+             class="text-decoration-none text-light opacity-75">
+            <i class="fa-solid fa-mobile-screen-button me-1"></i>
+            {% if channel_mode == 'RAIL_CONNECT_APP' %}Desktop Web{% else %}Rail Connect UI{% endif %}
+          </a>
+          <span class="opacity-50">|</span>
+          <div class="dropdown">
+            <a class="dropdown-toggle text-decoration-none text-light" href="#" data-bs-toggle="dropdown">
+              <i class="fa-solid fa-language me-1"></i>{{ current_lang|upper }}
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm" style="max-height: 300px; overflow-y: auto;">
+              {% for lang in active_languages %}
+                <li>
+                  <a class="dropdown-item {% if lang.code == current_lang %}active{% endif %}"
+                     href="{{ url_for('tools.set_language', lang_code=lang.code) }}">
+                    {{ lang.native_name }} <small class="text-muted">({{ lang.name }})</small>
+                  </a>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% else %}
+          <span class="badge bg-warning text-dark">OPERATIONS CONTROL MODE</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Navigation -->
+  <nav class="navbar navbar-expand-lg navbar-dark rc-navbar sticky-top no-print">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold"
+         href="{{ url_for('admin.dashboard') if session.get('role') == 'admin' else url_for('user.index') }}">
+        <span class="rc-brand-badge"><i class="fa-solid fa-train-subway"></i></span>
+        <span>
+          IRCTC <span class="text-warning">RailCloud</span>
+          <small class="d-block fw-normal opacity-75" style="font-size: 0.68rem;">
+            {% if session.get('role') == 'admin' %}Railway Operations Center{% else %}Official E-Ticketing{% endif %}
+          </small>
+        </span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3 gap-1">
+          {% if session.get('role') == 'admin' %}
+            <!-- Strictly Admin Operations Navigation (no booking/wallet routes) -->
+            <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('admin.dashboard') }}"><i class="fa-solid fa-gauge-high me-1"></i>Dashboard</a></li>
+            <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('admin.chart') }}"><i class="fa-solid fa-clipboard-list me-1"></i>Charting Radar</a></li>
+            <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('admin.trains') }}"><i class="fa-solid fa-train me-1"></i>Trains & Routes</a></li>
+            <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('admin.stations') }}"><i class="fa-solid fa-location-dot me-1"></i>Stations</a></li>
+            <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('admin.bookings') }}"><i class="fa-solid fa-ticket me-1"></i>Bookings Ledger</a></li>
+            <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('admin.users') }}"><i class="fa-solid fa-users me-1"></i>Users</a></li>
+            <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('admin.policies') }}"><i class="fa-solid fa-gears me-1"></i>Policies</a></li>
+          {% else %}
+            <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('user.index') }}"><i class="fa-solid fa-magnifying-glass me-1"></i>{{ t('nav_trains', 'Book Trains') }}</a></li>
+            <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('user.chart_vacancy') }}"><i class="fa-solid fa-chair me-1"></i>{{ t('nav_chart_vacancy', 'Chart Vacancy') }}</a></li>
+            <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('user.pnr_enquiry') }}"><i class="fa-solid fa-barcode me-1"></i>{{ t('nav_pnr', 'PNR Status') }}</a></li>
+            <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('user.train_schedule') }}"><i class="fa-solid fa-route me-1"></i>{{ t('nav_schedule', 'Schedules') }}</a></li>
+            {% if session.get('user_id') %}
+              <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('user.my_bookings') }}"><i class="fa-solid fa-receipt me-1"></i>My Bookings</a></li>
+              <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('tools.wallet') }}"><i class="fa-solid fa-wallet me-1"></i>{{ t('nav_wallet', 'e-Wallet & AutoPay') }}</a></li>
+              <li class="nav-item"><a class="nav-link rc-nav-link" href="{{ url_for('tools.master_passengers') }}"><i class="fa-solid fa-address-book me-1"></i>Master List</a></li>
+            {% endif %}
+          {% endif %}
+        </ul>
+
+        <div class="d-flex align-items-center gap-2">
+          {% if session.get('user_id') %}
+            <span class="text-light small me-1">
+              <i class="fa-solid fa-circle-user text-warning me-1"></i>
+              <strong>{{ session.get('username') }}</strong>
+            </span>
+            <a href="{{ url_for('auth.logout') }}" class="btn btn-sm btn-outline-light">Logout</a>
+          {% else %}
+            <a href="{{ url_for('auth.login') }}" class="btn btn-sm btn-outline-light">Login</a>
+            <a href="{{ url_for('auth.register') }}" class="btn btn-sm btn-saffron">Register</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Flash Messages -->
+  <div class="container mt-3 no-print">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+            {{ msg }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+  </div>
+
+  <main class="flex-grow-1 pb-5">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Shared Station Datalist -->
+  <datalist id="stationDatalist">
+    {% for st in all_stations %}
+      <option value="{{ st.label }}">{{ st.city }}, {{ st.state }}</option>
+    {% endfor %}
+  </datalist>
+
+  <!-- Ask Disha 2.0 Widget (Passenger / Guest) -->
+  {% if session.get('role') != 'admin' %}
+    <button type="button" id="dishaFabBtn" class="disha-fab no-print">
+      <i class="fa-solid fa-robot text-warning"></i> Ask Disha 2.0
+    </button>
+    <div id="dishaDrawer" class="disha-drawer no-print">
+      <div class="disha-header">
+        <div>
+          <div class="fw-bold"><i class="fa-solid fa-sparkles text-warning me-1"></i>Ask Disha 2.0</div>
+          <small class="opacity-75">PNR, Trains, Refunds & Policies</small>
+        </div>
+        <button type="button" id="dishaCloseBtn" class="btn btn-sm btn-outline-light border-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="dishaMessages" class="disha-messages">
+        <div class="disha-bubble bot">
+          Namaste! Ask me about any 10-digit PNR, South Corridor trains (TVC/MAQ/SBC/MAS), refunds, e-Wallet balance, Tatkal or Vikalp.
+        </div>
+      </div>
+      <form id="dishaChatForm" class="p-2 border-top bg-white d-flex gap-2">
+        <input type="text" id="dishaInput" class="form-control form-control-sm" placeholder="Ask e.g. PNR 4510000001 or TVC to MAS...">
+        <button type="submit" class="btn btn-sm btn-cobalt px-3"><i class="fa-solid fa-paper-plane"></i></button>
+      </form>
+    </div>
+  {% endif %}
+
+  <footer class="rc-footer py-4 no-print">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <strong class="text-white">IRCTC RailCloud</strong> &middot; Version <span class="font-mono">{{ app_version }}</span>
+        <span class="ms-2 badge bg-dark border border-secondary">Aiven Cloud PostgreSQL</span>
+      </div>
+      <div class="small">
+        30-Day ARP &middot; T-8h Auto-Charting &middot; 5-Day Retention Policy &middot; 5-Min Inactivity Lock
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

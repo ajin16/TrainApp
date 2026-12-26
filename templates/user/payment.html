@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Payment Checkout — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="row g-4 justify-content-center">
+    <div class="col-lg-7">
+      <div class="rc-card p-4">
+        <h4 class="fw-bold mb-1"><i class="fa-solid fa-credit-card text-primary me-2"></i>Select Payment Gateway</h4>
+        <p class="text-muted small mb-4">Complete booking for {{ train.train_number }} ({{ from_station.code }} → {{ to_station.code }})</p>
+
+        <form method="POST" action="{{ url_for('user.payment') }}">
+          <!-- Option 1: IRCTC e-Wallet -->
+          <label class="d-block border rounded-3 p-3 mb-3 bg-light" style="cursor: pointer;">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="payment_method" value="EWALLET" checked>
+              <span class="fw-bold">IRCTC e-Wallet</span>
+              <span class="badge bg-success ms-2">₹0 Gateway Fee</span>
+              <div class="small text-muted mt-1">
+                Current Balance: <strong class="text-primary">₹{{ "%.2f"|format(wallet.balance if wallet else 0.0) }}</strong>
+                &middot; Instant cancellation refunds directly to wallet.
+              </div>
+            </div>
+          </label>
+
+          <!-- Option 2: UPI AutoPay -->
+          <label class="d-block border rounded-3 p-3 mb-3 bg-light" style="cursor: pointer;">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="payment_method" value="UPI_AUTOPAY">
+              <span class="fw-bold">NPCI UPI AutoPay Mandate</span>
+              <span class="badge bg-success ms-2">₹0 Gateway Fee</span>
+              {% if mandates %}
+                <select name="mandate_id" class="form-select form-select-sm mt-2">
+                  {% for m in mandates %}
+                    <option value="{{ m.id }}">{{ m.upi_id }} ({{ m.bank_name }} — Limit ₹{{ "%.0f"|format(m.max_limit) }})</option>
+                  {% endfor %}
+                </select>
+              {% else %}
+                <div class="small text-warning mt-1">No active AutoPay mandate. Authorize one on the e-Wallet page.</div>
+              {% endif %}
+            </div>
+          </label>
+
+          <!-- Option 3: Standard UPI -->
+          <label class="d-block border rounded-3 p-3 mb-3 bg-light" style="cursor: pointer;">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="payment_method" value="UPI">
+              <span class="fw-bold">BHIM / GPay / PhonePe UPI</span>
+              <span class="badge bg-success ms-2">₹0 Gateway Fee</span>
+              <div class="small text-muted mt-1">Instant zero-surcharge UPI verification.</div>
+            </div>
+          </label>
+
+          <!-- Option 4: Credit / Debit Card -->
+          <label class="d-block border rounded-3 p-3 mb-4 bg-light" style="cursor: pointer;">
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="payment_method" value="CARD">
+              <span class="fw-bold">Credit / Debit / NetBanking Card</span>
+              <span class="badge bg-warning text-dark ms-2">+₹{{ "%.2f"|format(card_gateway_fee) }} Convenience Fee</span>
+            </div>
+          </label>
+
+          <button type="submit" class="btn btn-saffron btn-lg w-100">
+            <i class="fa-solid fa-lock me-2"></i>Pay & Generate Official PNR
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="rc-card p-4">
+        <h5 class="fw-bold mb-3">Order Review</h5>
+        <div class="small mb-2"><strong>Train:</strong> {{ train.train_number }} {{ train.name }}</div>
+        <div class="small mb-2"><strong>Route:</strong> {{ from_station.code }} → {{ to_station.code }}</div>
+        <div class="small mb-2"><strong>Date:</strong> {{ journey_date.strftime('%d %b %Y') }}</div>
+        <div class="small mb-3"><strong>Class / Quota:</strong> {{ pending.travel_class }} / {{ pending.quota }}</div>
+        <hr>
+        <div class="d-flex justify-content-between small mb-2">
+          <span>Ticket Fare ({{ pax_count }} pax)</span>
+          <span>₹{{ "%.2f"|format(ticket_fare) }}</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-2">
+          <span>Travel Insurance</span>
+          <span>₹{{ "%.2f"|format(insurance_premium) }}</span>
+        </div>
+        <hr>
+        <div class="d-flex justify-content-between fs-5 fw-bold text-primary">
+          <span>Base Payable</span>
+          <span>₹{{ "%.2f"|format(ticket_fare + insurance_premium) }}</span>
+        </div>
+        <div class="small text-muted mt-1">(+₹{{ "%.2f"|format(card_gateway_fee) }} if paying by Card)</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

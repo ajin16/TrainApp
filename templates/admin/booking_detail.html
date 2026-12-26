@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Admin PNR Audit {{ summary.booking.pnr }} — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold mb-0"><i class="fa-solid fa-magnifying-glass-chart text-primary me-2"></i>PNR Audit: <span class="font-mono">{{ summary.booking.pnr }}</span></h4>
+    <a href="{{ url_for('admin.bookings') }}" class="btn btn-sm btn-outline-secondary">← Back to Ledger</a>
+  </div>
+
+  <div class="rc-card p-4 mb-4">
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div class="small text-muted">Account Holder</div>
+        <div class="fw-bold">{{ summary.booking.user.full_name }} ({{ summary.booking.user.username }})</div>
+        <div class="small">{{ summary.booking.user.email }}</div>
+      </div>
+      <div class="col-md-4">
+        <div class="small text-muted">Train & Segment</div>
+        <div class="fw-bold">{{ summary.train.train_number }} {{ summary.train.name }}</div>
+        <div class="small">{{ summary.from_station.code }} → {{ summary.to_station.code }} on {{ summary.booking.journey_date.strftime('%d-%b-%Y') }}</div>
+      </div>
+      <div class="col-md-4 text-md-end">
+        <div class="small text-muted">Total Fare & Status</div>
+        <div class="fs-5 fw-bold text-primary">₹{{ "%.2f"|format(summary.booking.total_fare) }}</div>
+        <span class="badge bg-{{ summary.status_badge }}">{{ summary.booking.status }}</span>
+        <span class="badge bg-dark">{{ summary.booking.payment_method }}</span>
+      </div>
+    </div>
+
+    <form method="POST" action="{{ url_for('admin.booking_detail', booking_id=summary.booking.id) }}">
+      <div class="table-responsive mb-3">
+        <table class="table table-bordered align-middle">
+          <thead class="table-light">
+            <tr><th>Select</th><th>Name</th><th>Age/Sex</th><th>Booking Status</th><th>Current Status</th><th>Coach/Seat</th><th>Refund</th></tr>
+          </thead>
+          <tbody>
+            {% for row in summary.passengers %}
+              <tr>
+                <td>
+                  {% if not row.passenger.is_cancelled and not summary.booking.chart_prepared %}
+                    <input class="form-check-input" type="checkbox" name="passenger_ids" value="{{ row.passenger.id }}">
+                  {% else %}
+                    —
+                  {% endif %}
+                </td>
+                <td class="fw-semibold">{{ row.passenger.name }}</td>
+                <td>{{ row.passenger.age }} / {{ row.passenger.gender }}</td>
+                <td class="font-mono">{{ row.passenger.booking_status }}</td>
+                <td><span class="badge bg-{{ row.badge_class }}">{{ row.passenger.current_status }}</span></td>
+                <td>{% if row.passenger.seat_no %}{{ row.passenger.coach_no }}-{{ row.passenger.seat_no }} ({{ row.passenger.berth_type }}){% else %}{{ row.passenger.berth_type }}{% endif %}</td>
+                <td>₹{{ "%.2f"|format(row.passenger.refund_amount or 0.0) }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if not summary.booking.chart_prepared and summary.booking.status != 'CANCELLED' %}
+        <button type="submit" class="btn btn-danger">Execute Administrative Cancellation (Pre-Chart)</button>
+      {% else %}
+        <span class="badge bg-secondary">Booking is charted or fully cancelled — modification locked.</span>
+      {% endif %}
+    </form>
+  </div>
+</div>
+{% endblock %}

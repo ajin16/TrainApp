@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Global Bookings Ledger — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="rc-card p-4 mb-4">
+    <h4 class="fw-bold mb-3"><i class="fa-solid fa-ticket text-primary me-2"></i>Global Bookings Ledger</h4>
+    <form method="GET" action="{{ url_for('admin.bookings') }}" class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">PNR Filter</label>
+        <input type="text" name="pnr" class="form-control font-mono" value="{{ pnr }}" placeholder="Search 10-digit PNR...">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Booking Status</label>
+        <select name="status" class="form-select">
+          <option value="">All Statuses</option>
+          <option value="BOOKED" {% if status == 'BOOKED' %}selected{% endif %}>BOOKED</option>
+          <option value="PARTIALLY_CANCELLED" {% if status == 'PARTIALLY_CANCELLED' %}selected{% endif %}>PARTIALLY_CANCELLED</option>
+          <option value="CANCELLED" {% if status == 'CANCELLED' %}selected{% endif %}>CANCELLED</option>
+          <option value="VIKALP_SHIFTED" {% if status == 'VIKALP_SHIFTED' %}selected{% endif %}>VIKALP_SHIFTED</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold">Class</label>
+        <select name="travel_class" class="form-select">
+          <option value="">All Classes</option>
+          {% for code, lbl in class_labels.items() %}
+            <option value="{{ code }}" {% if travel_class == code %}selected{% endif %}>{{ lbl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-cobalt w-100">Filter Ledger</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="rc-card p-4">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr><th>PNR</th><th>Passenger Account</th><th>Train & Route</th><th>Journey Date</th><th>Class/Quota</th><th>Fare</th><th>Status</th><th>Inspect</th></tr>
+        </thead>
+        <tbody>
+          {% for b in bookings %}
+            <tr>
+              <td class="font-mono fw-bold">{{ b.pnr }}</td>
+              <td class="small">{{ b.user.username }} ({{ b.passengers|length }} pax)</td>
+              <td class="small">
+                <strong>{{ b.train.train_number }}</strong> &bull; {{ b.from_station.code }}→{{ b.to_station.code }}
+              </td>
+              <td class="small">{{ b.journey_date.strftime('%d-%b-%Y') }}</td>
+              <td><span class="badge bg-light text-dark border">{{ b.travel_class }}/{{ b.quota }}</span></td>
+              <td class="fw-semibold">₹{{ "%.2f"|format(b.total_fare) }}</td>
+              <td>
+                <span class="badge bg-{% if b.status == 'BOOKED' %}success{% elif b.status == 'VIKALP_SHIFTED' %}info text-dark{% elif b.status == 'PARTIALLY_CANCELLED' %}warning text-dark{% else %}danger{% endif %}">
+                  {{ b.status }}
+                </span>
+              </td>
+              <td><a href="{{ url_for('admin.booking_detail', booking_id=b.id) }}" class="btn btn-sm btn-outline-primary">Audit</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

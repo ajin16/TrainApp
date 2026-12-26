@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Cancel Ticket — {{ booking.pnr }} — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="rc-card p-4 mx-auto" style="max-width: 820px;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h4 class="fw-bold mb-0"><i class="fa-solid fa-ban text-danger me-2"></i>Cancel Passengers (PNR: {{ booking.pnr }})</h4>
+        <small class="text-muted">{{ booking.train.train_number }} {{ booking.train.name }} &bull; {{ booking.journey_date.strftime('%d-%b-%Y') }}</small>
+      </div>
+      <a href="{{ url_for('user.ticket', booking_id=booking.id) }}" class="btn btn-sm btn-outline-secondary">Back to ERS</a>
+    </div>
+
+    {% if booking.chart_prepared %}
+      <div class="alert alert-danger">
+        Reservation chart has already been prepared for this run. Online cancellation is disabled.
+      </div>
+    {% else %}
+      <form method="POST" action="{{ url_for('user.cancel_ticket', booking_id=booking.id) }}">
+        <div class="table-responsive mb-3">
+          <table class="table table-bordered align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>Select</th>
+                <th>Passenger</th>
+                <th>Current Status</th>
+                <th>Fare Share</th>
+                <th>Cancellation Fee</th>
+                <th>Estimated Refund</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in previews %}
+                <tr>
+                  <td>
+                    {% if not row.passenger.is_cancelled %}
+                      <input class="form-check-input" type="checkbox" name="passenger_ids" value="{{ row.passenger.id }}">
+                    {% else %}
+                      <span class="badge bg-secondary">Cancelled</span>
+                    {% endif %}
+                  </td>
+                  <td class="fw-semibold">{{ row.passenger.name }} ({{ row.passenger.age }})</td>
+                  <td><span class="badge bg-primary">{{ row.passenger.current_status }}</span></td>
+                  <td>₹{{ "%.2f"|format(row.fare_share) }}</td>
+                  <td class="text-danger">₹{{ "%.2f"|format(row.fee) }}</td>
+                  <td class="fw-bold text-success">₹{{ "%.2f"|format(row.refund) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="alert alert-info small">
+          <i class="fa-solid fa-circle-info me-1"></i>
+          Cancelling confirmed passengers automatically promotes RAC → CNF and WL → RAC.
+          {% if booking.payment_method == 'EWALLET' %}
+            Refund will be credited <strong>instantly</strong> to your IRCTC e-Wallet.
+          {% endif %}
+        </div>
+
+        <button type="submit" class="btn btn-danger btn-lg">
+          Confirm Cancellation & Process Refund
+        </button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

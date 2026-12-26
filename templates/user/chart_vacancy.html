@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Live Chart Vacancy — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="rc-card p-4 mb-4">
+    <h4 class="fw-bold mb-3"><i class="fa-solid fa-chair text-primary me-2"></i>Live Coach & Berth Chart Vacancy Explorer</h4>
+    <form method="GET" action="{{ url_for('user.chart_vacancy') }}" class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label fw-semibold small">Train</label>
+        <select name="train_id" class="form-select" onchange="this.form.submit()">
+          {% for tr in trains %}
+            <option value="{{ tr.id }}" {% if selected_train and tr.id == selected_train.id %}selected{% endif %}>
+              {{ tr.train_number }} — {{ tr.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label fw-semibold small">Journey Date</label>
+        <input type="date" name="journey_date" class="form-control" value="{{ journey_date.isoformat() }}" min="{{ today.isoformat() }}" max="{{ max_date.isoformat() }}">
+      </div>
+      <div class="col-md-2">
+        <label class="form-label fw-semibold small">Class</label>
+        <select name="travel_class" class="form-select">
+          {% for cls in available_classes %}
+            <option value="{{ cls }}" {% if cls == travel_class %}selected{% endif %}>{{ cls }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex align-items-center gap-3">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="only_lower" value="1" id="onlyLowerCheck" {% if only_lower %}checked{% endif %}>
+          <label class="form-check-label small fw-semibold" for="onlyLowerCheck">
+            Lower / Window Only
+          </label>
+        </div>
+        <button type="submit" class="btn btn-cobalt">Check Vacancy</button>
+      </div>
+    </form>
+  </div>
+
+  {% if selected_train and vacancy_data %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <h5 class="fw-bold mb-0">{{ selected_train.train_number }} {{ selected_train.name }} ({{ travel_class }})</h5>
+        <small class="text-muted">
+          Vacant Berths: <strong class="text-success">{{ vacancy_data.total_vacant }}</strong> of {{ vacancy_data.total_seats }}
+          &bull; General Pool: {{ vacancy_data.general_cnf }} &bull; Tatkal Pool: {{ vacancy_data.tatkal_cnf }}
+        </small>
+      </div>
+      <div class="d-flex gap-2 small">
+        <span class="badge bg-success-subtle text-success border border-success">Vacant (Click to Book)</span>
+        <span class="badge bg-light text-muted border">Occupied</span>
+      </div>
+    </div>
+
+    {% for coach in vacancy_data.coaches %}
+      <div class="rc-card p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+          <h6 class="fw-bold mb-0">
+            <span class="badge bg-primary me-2">Coach {{ coach.coach_no }}</span>
+            {{ coach.filtered_vacant_count if only_lower else coach.vacant_count }} Vacant Berth(s)
+          </h6>
+        </div>
+        <div class="berth-grid">
+          {% for seat in coach.seats %}
+            {% if not seat.is_occupied and seat.matches_filter %}
+              <a href="{{ url_for('user.book', train_id=selected_train.id, from_station_id=selected_train.source_station_id, to_station_id=selected_train.destination_station_id, journey_date=journey_date.isoformat(), travel_class=travel_class, quota='GN' if seat.pool == 'GN' else 'TQ', preferred_seat_no=seat.seat_no) }}"
+                 class="berth-chip vacant text-decoration-none">
+                <div class="fw-bold font-mono">#{{ seat.seat_no }}</div>
+                <div>{{ seat.berth_type }}</div>
+                <small class="opacity-75">{{ seat.pool }}</small>
+              </a>
+            {% elif not seat.is_occupied %}
+              <div class="berth-chip vacant dimmed">
+                <div class="fw-bold font-mono">#{{ seat.seat_no }}</div>
+                <div>{{ seat.berth_type }}</div>
+              </div>
+            {% else %}
+              <div class="berth-chip occupied">
+                <div class="fw-bold font-mono">#{{ seat.seat_no }}</div>
+                <div>Booked</div>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+    {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

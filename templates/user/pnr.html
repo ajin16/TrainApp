@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}PNR Status Enquiry — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="rc-card p-4 mb-4 mx-auto" style="max-width: 720px;">
+    <h4 class="fw-bold mb-3"><i class="fa-solid fa-barcode text-primary me-2"></i>Live PNR Status Enquiry</h4>
+    <form method="GET" action="{{ url_for('user.pnr_enquiry') }}" class="d-flex gap-2">
+      <input type="text" name="pnr" class="form-control form-control-lg font-mono"
+             value="{{ pnr }}" placeholder="Enter 10-digit PNR (e.g. 4510000001)" maxlength="15" required>
+      <button type="submit" class="btn btn-saffron px-4">Check Status</button>
+    </form>
+  </div>
+
+  {% if summary %}
+    <div class="rc-card p-4 mx-auto" style="max-width: 900px;">
+      <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-3 mb-3 gap-2">
+        <div>
+          <span class="small text-muted d-block">PNR NUMBER</span>
+          <span class="fs-3 fw-bold font-mono text-primary">{{ summary.booking.pnr }}</span>
+        </div>
+        <div class="text-end">
+          <span class="badge bg-{{ summary.status_badge }} fs-6">{{ summary.booking.status }}</span>
+          <div class="small text-muted mt-1">
+            Chart Status:
+            {% if summary.booking.chart_prepared %}
+              <strong class="text-success">Chart Prepared</strong>
+            {% else %}
+              <strong class="text-warning">Chart Not Prepared</strong>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-md-6">
+          <div class="fw-bold">{{ summary.train.train_number }} — {{ summary.train.name }}</div>
+          <div class="small text-muted">
+            {{ summary.from_station.name }} ({{ summary.from_station.code }}) →
+            {{ summary.to_station.name }} ({{ summary.to_station.code }})
+          </div>
+        </div>
+        <div class="col-md-6 text-md-end">
+          <div class="fw-semibold">{{ summary.booking.journey_date.strftime('%d %b %Y') }} &bull; {{ summary.departure_time }} → {{ summary.arrival_time }}</div>
+          <div class="small text-muted">{{ summary.class_label }} &bull; {{ summary.quota_label }}</div>
+        </div>
+      </div>
+
+      <div class="table-responsive mb-3">
+        <table class="table table-bordered align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>#</th>
+              <th>Passenger</th>
+              <th>Booking Status</th>
+              <th>Current Status</th>
+              <th>Coach / Seat / Berth</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in summary.passengers %}
+              <tr>
+                <td>{{ row.index }}</td>
+                <td>{{ row.passenger.name }} ({{ row.passenger.age }}/{{ row.passenger.gender[0] }})</td>
+                <td><span class="font-mono">{{ row.passenger.booking_status }}</span></td>
+                <td><span class="badge bg-{{ row.badge_class }}">{{ row.passenger.current_status }}</span></td>
+                <td>
+                  {% if row.passenger.seat_no %}
+                    <strong>{{ row.passenger.coach_no }}-{{ row.passenger.seat_no }}</strong> ({{ row.passenger.berth_type }})
+                  {% else %}
+                    {{ row.passenger.berth_type or '—' }}
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if summary.has_wl and not summary.booking.chart_prepared and alternate_trains and session.get('user_id') == summary.booking.user_id %}
+        <div class="alert alert-info border mt-3">
+          <h6 class="fw-bold mb-2"><i class="fa-solid fa-repeat me-1"></i>Waitlisted? Opt Into VIKALP Alternate Trains (₹0 Extra Cost)</h6>
+          <form method="POST" action="{{ url_for('user.opt_vikalp', booking_id=summary.booking.id) }}">
+            {% for alt in alternate_trains %}
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="alternate_train_ids" value="{{ alt.train.id }}" id="pnr_alt_{{ alt.train.id }}">
+                <label class="form-check-label" for="pnr_alt_{{ alt.train.id }}">
+                  {{ alt.train.train_number }} {{ alt.train.name }} (Dep {{ alt.departure_time }}, CNF Avail: {{ alt.available_cnf }})
+                </label>
+              </div>
+            {% endfor %}
+            <button type="submit" class="btn btn-sm btn-cobalt mt-2">Activate Vikalp Transfer</button>
+          </form>
+        </div>
+      {% endif %}
+
+      {% if session.get('user_id') == summary.booking.user_id or session.get('role') == 'admin' %}
+        <div class="d-flex gap-2 mt-3">
+          <a href="{{ url_for('user.ticket', booking_id=summary.booking.id) }}" class="btn btn-cobalt">View Official ERS Ticket</a>
+        </div>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

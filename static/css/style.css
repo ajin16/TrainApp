@@ -1,0 +1,376 @@
+:root {
+  --rc-navy: #071226;
+  --rc-navy-2: #0f2347;
+  --rc-cobalt: #1d5bd6;
+  --rc-cobalt-light: #3b82f6;
+  --rc-saffron: #f97316;
+  --rc-saffron-hover: #ea580c;
+  --rc-emerald: #10b981;
+  --rc-amber: #f59e0b;
+  --rc-crimson: #ef4444;
+  --rc-bg: #f1f5f9;
+  --rc-surface: #ffffff;
+  --rc-border: #e2e8f0;
+  --rc-text: #0f172a;
+  --rc-muted: #64748b;
+  --rc-radius: 14px;
+  --rc-shadow: 0 10px 30px -8px rgba(7, 18, 38, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--rc-bg);
+  color: var(--rc-text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* Top Utility & Navbar */
+.rc-utility-bar {
+  background: var(--rc-navy);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.rc-navbar {
+  background: linear-gradient(135deg, #071226 0%, #0f2347 100%);
+  box-shadow: 0 4px 20px rgba(7, 18, 38, 0.22);
+}
+
+.rc-brand-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--rc-saffron), #fb923c);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.35);
+}
+
+.rc-nav-link {
+  color: rgba(255, 255, 255, 0.86) !important;
+  font-weight: 500;
+  font-size: 0.9rem;
+  padding: 0.5rem 0.85rem !important;
+  border-radius: 8px;
+  transition: all 0.18s ease;
+}
+
+.rc-nav-link:hover,
+.rc-nav-link.active {
+  color: #fff !important;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Hero Mesh Section */
+.rc-hero {
+  position: relative;
+  background: linear-gradient(135deg, #071226 0%, #0f2347 52%, #1d5bd6 100%);
+  color: #ffffff;
+  overflow: hidden;
+  padding: 2.75rem 0 4.5rem;
+}
+
+.rc-hero-mesh {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.22;
+  pointer-events: none;
+}
+
+.rc-hero-content {
+  position: relative;
+  z-index: 2;
+}
+
+.rc-search-card {
+  margin-top: -2.75rem;
+  position: relative;
+  z-index: 5;
+  background: var(--rc-surface);
+  border-radius: var(--rc-radius);
+  box-shadow: 0 20px 45px -12px rgba(7, 18, 38, 0.22);
+  border: 1px solid var(--rc-border);
+}
+
+/* Cards & Buttons */
+.rc-card {
+  background: var(--rc-surface);
+  border-radius: var(--rc-radius);
+  border: 1px solid var(--rc-border);
+  box-shadow: var(--rc-shadow);
+}
+
+.btn-saffron {
+  background: linear-gradient(135deg, var(--rc-saffron), #ea580c);
+  color: #fff;
+  border: none;
+  font-weight: 600;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-saffron:hover {
+  background: linear-gradient(135deg, #ea580c, #c2410c);
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(249, 115, 22, 0.35);
+}
+
+.btn-cobalt {
+  background: var(--rc-cobalt);
+  color: #fff;
+  border: none;
+  font-weight: 600;
+}
+
+.btn-cobalt:hover {
+  background: #1749b0;
+  color: #fff;
+}
+
+.rc-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.32rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.rc-swap-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--rc-border);
+  background: #f8fafc;
+  color: var(--rc-cobalt);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.25s ease, background 0.2s ease;
+}
+
+.rc-swap-btn:hover {
+  background: var(--rc-cobalt);
+  color: #fff;
+  transform: rotate(180deg);
+}
+
+/* Class Availability Chips */
+.rc-class-chip {
+  border: 1px solid var(--rc-border);
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+  background: #f8fafc;
+  min-width: 145px;
+  transition: all 0.18s ease;
+}
+
+.rc-class-chip:hover {
+  border-color: var(--rc-cobalt);
+  background: #eff6ff;
+  transform: translateY(-2px);
+}
+
+/* Coach Berth Matrix & Vacancy Chips */
+.berth-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));
+  gap: 0.6rem;
+}
+
+.berth-chip {
+  border-radius: 10px;
+  padding: 0.55rem 0.6rem;
+  text-align: center;
+  border: 1px solid var(--rc-border);
+  font-size: 0.8rem;
+  transition: all 0.16s ease;
+}
+
+.berth-chip.vacant {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #065f46;
+  cursor: pointer;
+}
+
+.berth-chip.vacant:hover {
+  background: #10b981;
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.berth-chip.occupied {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.berth-chip.passenger-seat {
+  background: #1d5bd6;
+  border-color: #1d5bd6;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(29, 91, 214, 0.35);
+}
+
+.berth-chip.dimmed {
+  opacity: 0.38;
+}
+
+/* Admin KPI Cards */
+.kpi-card {
+  border-radius: var(--rc-radius);
+  border: 1px solid var(--rc-border);
+  background: #fff;
+  padding: 1.2rem;
+  box-shadow: var(--rc-shadow);
+}
+
+.kpi-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+}
+
+/* Ask Disha 2.0 Floating Widget */
+.disha-fab {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 1050;
+  border-radius: 999px;
+  padding: 0.75rem 1.2rem;
+  background: linear-gradient(135deg, #0f2347, #1d5bd6);
+  color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 12px 28px rgba(7, 18, 38, 0.35);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+}
+
+.disha-drawer {
+  position: fixed;
+  bottom: 84px;
+  right: 24px;
+  width: min(380px, calc(100vw - 32px));
+  height: 480px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 24px 54px rgba(7, 18, 38, 0.32);
+  border: 1px solid var(--rc-border);
+  z-index: 1055;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.disha-drawer.open {
+  display: flex;
+}
+
+.disha-header {
+  background: linear-gradient(135deg, #071226, #1d5bd6);
+  color: #fff;
+  padding: 0.85rem 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.disha-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.9rem;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.disha-bubble {
+  max-width: 85%;
+  padding: 0.6rem 0.85rem;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.disha-bubble.user {
+  align-self: flex-end;
+  background: var(--rc-cobalt);
+  color: #fff;
+  border-bottom-right-radius: 3px;
+}
+
+.disha-bubble.bot {
+  align-self: flex-start;
+  background: #fff;
+  color: var(--rc-text);
+  border: 1px solid var(--rc-border);
+  border-bottom-left-radius: 3px;
+}
+
+/* Rail Connect Mobile Shell */
+.mobile-shell {
+  max-width: 460px;
+  margin: 0 auto;
+  border-radius: 24px;
+  border: 6px solid #0f172a;
+  background: #f8fafc;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(7, 18, 38, 0.28);
+}
+
+footer.rc-footer {
+  margin-top: auto;
+  background: var(--rc-navy);
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+
+/* Print Stylesheet for E-Ticket (ERS) & Admin Station Chart Slip */
+@media print {
+  .no-print,
+  nav,
+  .rc-utility-bar,
+  .disha-fab,
+  .disha-drawer,
+  footer.rc-footer {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  .rc-card {
+    box-shadow: none !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+}

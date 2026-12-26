@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Train {{ train.train_number }} Editor — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <span class="badge bg-primary font-mono fs-6 me-2">{{ train.train_number }}</span>
+      <span class="fs-4 fw-bold">{{ train.name }}</span>
+    </div>
+    <a href="{{ url_for('admin.trains') }}" class="btn btn-sm btn-outline-secondary">← Back to Fleet</a>
+  </div>
+
+  <div class="row g-4">
+    <!-- Route Timetable Builder -->
+    <div class="col-lg-7">
+      <div class="rc-card p-4 mb-4">
+        <h5 class="fw-bold mb-3">Route Timetable ({{ train.routes|length }} Stops)</h5>
+        <div class="table-responsive mb-4">
+          <table class="table table-sm align-middle">
+            <thead class="table-light">
+              <tr><th>Stop</th><th>Code</th><th>Station</th><th>Dist (km)</th><th>Arr</th><th>Dep</th><th>Day</th></tr>
+            </thead>
+            <tbody>
+              {% for rs in train.routes %}
+                <tr>
+                  <td class="font-mono">{{ rs.stop_number }}</td>
+                  <td><span class="badge bg-dark font-mono">{{ rs.station.code }}</span></td>
+                  <td>{{ rs.station.name }}</td>
+                  <td>{{ "%.0f"|format(rs.distance_km) }}</td>
+                  <td class="font-mono">{{ rs.arrival_time }}</td>
+                  <td class="font-mono">{{ rs.departure_time }}</td>
+                  <td>Day {{ rs.day_number }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <h6 class="fw-bold mb-2">Add / Insert Station Halt</h6>
+        <form method="POST" action="{{ url_for('admin.train_detail', train_id=train.id) }}" class="row g-2">
+          <input type="hidden" name="action" value="add_route">
+          <div class="col-md-5">
+            <select name="station_id" class="form-select form-select-sm" required>
+              {% for s in stations %}
+                <option value="{{ s.id }}">{{ s.name }} ({{ s.code }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-2">
+            <input type="number" name="stop_number" class="form-control form-control-sm" placeholder="Stop #" value="{{ train.routes|length + 1 }}" min="1">
+          </div>
+          <div class="col-md-2">
+            <input type="number" name="distance_km" class="form-control form-control-sm" placeholder="km" step="0.1" required>
+          </div>
+          <div class="col-md-3">
+            <input type="number" name="day_number" class="form-control form-control-sm" placeholder="Day" value="1" min="1">
+          </div>
+          <div class="col-md-4">
+            <input type="text" name="arrival_time" class="form-control form-control-sm" placeholder="Arr HH:MM" value="12:00">
+          </div>
+          <div class="col-md-4">
+            <input type="text" name="departure_time" class="form-control form-control-sm" placeholder="Dep HH:MM" value="12:05">
+          </div>
+          <div class="col-md-4">
+            <button type="submit" class="btn btn-sm btn-cobalt w-100">Add Route Stop</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Coach Quota & Fare Configurator -->
+    <div class="col-lg-5">
+      <div class="rc-card p-4">
+        <h5 class="fw-bold mb-3">Coach Class Quotas & Fares</h5>
+        <div class="table-responsive mb-4">
+          <table class="table table-sm align-middle">
+            <thead class="table-light">
+              <tr><th>Class</th><th>CNF</th><th>RAC</th><th>WL</th><th>₹/km</th></tr>
+            </thead>
+            <tbody>
+              {% for cfg in train.configs %}
+                <tr>
+                  <td class="fw-bold">{{ cfg.travel_class }}</td>
+                  <td>{{ cfg.total_cnf_seats }}</td>
+                  <td>{{ cfg.total_rac_seats }}</td>
+                  <td>{{ cfg.total_wl_seats }}</td>
+                  <td>₹{{ "%.2f"|format(cfg.base_fare_per_km) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <h6 class="fw-bold mb-2">Add / Update Class Configuration</h6>
+        <form method="POST" action="{{ url_for('admin.train_detail', train_id=train.id) }}">
+          <input type="hidden" name="action" value="save_quota">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Travel Class</label>
+            <select name="travel_class" class="form-select form-select-sm">
+              {% for code, lbl in class_labels.items() %}
+                <option value="{{ code }}">{{ lbl }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-3">
+              <label class="form-label small">CNF</label>
+              <input type="number" name="total_cnf_seats" class="form-control form-control-sm" value="48" min="1">
+            </div>
+            <div class="col-3">
+              <label class="form-label small">RAC</label>
+              <input type="number" name="total_rac_seats" class="form-control form-control-sm" value="8" min="0">
+            </div>
+            <div class="col-3">
+              <label class="form-label small">WL</label>
+              <input type="number" name="total_wl_seats" class="form-control form-control-sm" value="12" min="0">
+            </div>
+            <div class="col-3">
+              <label class="form-label small">₹/km</label>
+              <input type="number" name="base_fare_per_km" class="form-control form-control-sm" value="1.8" step="0.1" min="0.5">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-saffron w-100">Save Class Quota</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}IRCTC Rail Connect Mobile App — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="mobile-shell">
+    <div class="p-3 text-white" style="background: linear-gradient(135deg, #071226, #1d5bd6);">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <span class="fw-bold"><i class="fa-solid fa-mobile-screen me-1 text-warning"></i>IRCTC Rail Connect</span>
+        <a href="{{ url_for('tools.channel_mode', mode='WEB') }}" class="btn btn-sm btn-outline-light py-0 px-2">Web View</a>
+      </div>
+      {% if wallet %}
+        <div class="bg-white bg-opacity-10 rounded-3 p-2 d-flex justify-content-between align-items-center">
+          <span class="small">e-Wallet Balance</span>
+          <strong class="font-mono">₹{{ "%.2f"|format(wallet.balance) }}</strong>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="p-3">
+      <!-- 12-Language Pills -->
+      <div class="small fw-bold text-muted mb-2">LANGUAGE</div>
+      <div class="d-flex flex-wrap gap-1 mb-3">
+        {% for lang in active_languages %}
+          <a href="{{ url_for('tools.set_language', lang_code=lang.code) }}"
+             class="badge text-decoration-none {% if lang.code == current_lang %}bg-primary{% else %}bg-light text-dark border{% endif %}">
+            {{ lang.native_name }}
+          </a>
+        {% endfor %}
+      </div>
+
+      <!-- Quick Search -->
+      <div class="bg-white rounded-3 p-3 border mb-3">
+        <h6 class="fw-bold mb-2">{{ t('book_ticket_heading', 'BOOK TRAIN TICKET') }}</h6>
+        <form action="{{ url_for('user.search') }}" method="GET">
+          <input type="text" name="from_station" list="stationDatalist" class="form-control form-control-sm mb-2" placeholder="From Station (e.g. TVC)" value="TVC" required>
+          <input type="text" name="to_station" list="stationDatalist" class="form-control form-control-sm mb-2" placeholder="To Station (e.g. MAS)" value="MAS" required>
+          <input type="date" name="journey_date" class="form-control form-control-sm mb-2" value="{{ default_date.isoformat() }}" min="{{ today.isoformat() }}" max="{{ max_date.isoformat() }}" required>
+          <button type="submit" class="btn btn-saffron btn-sm w-100">{{ t('search_trains_btn', 'SEARCH TRAINS') }}</button>
+        </form>
+      </div>
+
+      <!-- Last 3 PNRs -->
+      {% if recent_bookings %}
+        <div class="small fw-bold text-muted mb-2">RECENT PNRS</div>
+        {% for b in recent_bookings %}
+          <a href="{{ url_for('user.ticket', booking_id=b.id) }}" class="d-block bg-white rounded-3 p-2 border mb-2 text-decoration-none text-dark">
+            <div class="d-flex justify-content-between">
+              <span class="font-mono fw-bold text-primary">{{ b.pnr }}</span>
+              <span class="badge bg-success">{{ b.status }}</span>
+            </div>
+            <small class="text-muted">{{ b.train.train_number }} &bull; {{ b.from_station.code }} → {{ b.to_station.code }} &bull; {{ b.journey_date.strftime('%d %b') }}</small>
+          </a>
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

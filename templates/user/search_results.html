@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Train Search Results — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <!-- Compact Search Bar -->
+  <div class="rc-card p-3 mb-4">
+    <form action="{{ url_for('user.search') }}" method="GET" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold mb-1">From</label>
+        <input type="text" id="from_station" name="from_station" list="stationDatalist" class="form-control" value="{{ from_query }}" required>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold mb-1">To</label>
+        <input type="text" id="to_station" name="to_station" list="stationDatalist" class="form-control" value="{{ to_query }}" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">Date</label>
+        <input type="date" name="journey_date" class="form-control" value="{{ journey_date.isoformat() }}" min="{{ today.isoformat() }}" max="{{ max_date.isoformat() }}" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">Quota</label>
+        <select name="quota" class="form-select">
+          {% for qcode, qname in quota_labels.items() %}
+            <option value="{{ qcode }}" {% if qcode == quota %}selected{% endif %}>{{ qname }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-saffron w-100">Modify Search</button>
+      </div>
+    </form>
+  </div>
+
+  {% if quota_note %}
+    <div class="alert alert-warning d-flex align-items-center gap-2">
+      <i class="fa-solid fa-triangle-exclamation"></i>
+      <span>{{ quota_note }}</span>
+    </div>
+  {% endif %}
+
+  {% if from_station and to_station %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+      <div>
+        <h4 class="fw-bold mb-0">
+          {{ from_station.name }} ({{ from_station.code }})
+          <i class="fa-solid fa-arrow-right mx-2 text-warning"></i>
+          {{ to_station.name }} ({{ to_station.code }})
+        </h4>
+        <small class="text-muted">
+          {{ journey_date.strftime('%A, %d %B %Y') }} &bull; Quota: <strong>{{ quota_labels.get(quota, quota) }}</strong> &bull; {{ results|length }} train(s) found
+        </small>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if results %}
+    <div class="d-flex flex-column gap-3">
+      {% for item in results %}
+        <div class="rc-card p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom pb-3 mb-3 gap-2">
+            <div>
+              <span class="badge bg-primary font-mono me-2">{{ item.train.train_number }}</span>
+              <span class="fw-bold fs-5">{{ item.train.name }}</span>
+              <span class="badge bg-light text-dark border ms-2">{{ item.train.operating_days }}</span>
+            </div>
+            <div class="d-flex gap-2">
+              <a href="{{ url_for('user.train_schedule', train_number=item.train.train_number) }}" class="btn btn-sm btn-outline-secondary">
+                <i class="fa-solid fa-route me-1"></i>Train Schedule
+              </a>
+              <a href="{{ url_for('user.chart_vacancy', train_id=item.train.id, journey_date=journey_date.isoformat()) }}" class="btn btn-sm btn-outline-primary">
+                <i class="fa-solid fa-chair me-1"></i>Seat Map
+              </a>
+            </div>
+          </div>
+
+          <div class="row align-items-center mb-3">
+            <div class="col-4 col-md-3">
+              <div class="fs-4 fw-bold font-mono">{{ item.departure_time }}</div>
+              <div class="small fw-semibold">{{ item.from_station.name }} ({{ item.from_station.code }})</div>
+              <small class="text-muted">Day {{ item.departure_day }}</small>
+            </div>
+            <div class="col-4 col-md-3 text-center">
+              <div class="small fw-semibold text-primary">{{ item.duration_str }}</div>
+              <div class="border-top border-2 border-warning my-1"></div>
+              <small class="text-muted">{{ item.distance_km }} km</small>
+            </div>
+            <div class="col-4 col-md-3 text-end text-md-start">
+              <div class="fs-4 fw-bold font-mono">{{ item.arrival_time }}</div>
+              <div class="small fw-semibold">{{ item.to_station.name }} ({{ item.to_station.code }})</div>
+              <small class="text-muted">Day {{ item.arrival_day }}</small>
+            </div>
+          </div>
+
+          <!-- Class Availability Cards -->
+          <div class="d-flex flex-wrap gap-2">
+            {% for cls in item.classes %}
+              <div class="rc-class-chip d-flex flex-column justify-content-between">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="fw-bold">{{ cls.travel_class }}</span>
+                  <span class="fw-bold text-primary">₹{{ "%.2f"|format(cls.fare) }}</span>
+                </div>
+                <div class="small fw-semibold mb-2
+                  {% if cls.status_code in ('AVAILABLE', 'CURR_AVBL') %}text-success
+                  {% elif cls.status_code == 'RAC' %}text-warning
+                  {% else %}text-danger{% endif %}">
+                  {{ cls.display_text }}
+                </div>
+                {% if cls.bookable and not quota_note %}
+                  <a href="{{ url_for('user.book', train_id=item.train.id, from_station_id=item.from_station.id, to_station_id=item.to_station.id, journey_date=journey_date.isoformat(), travel_class=cls.travel_class, quota=quota) }}"
+                     class="btn btn-sm btn-saffron w-100">Book Now</a>
+                {% else %}
+                  <button class="btn btn-sm btn-secondary w-100" disabled>Unavailable</button>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% elif from_station and to_station %}
+    <div class="rc-card p-5 text-center">
+      <i class="fa-solid fa-train-tram fs-1 text-muted mb-3"></i>
+      <h5 class="fw-bold">No Direct Trains Found for This Segment</h5>
+      <p class="text-muted mb-3">Try searching another station pair along the Trivandrum, Mangalore, Bengaluru, or Chennai corridors.</p>
+      <a href="{{ url_for('user.index') }}" class="btn btn-cobalt">Back to Search</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

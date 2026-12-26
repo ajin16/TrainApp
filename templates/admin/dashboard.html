@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Admin Operations Dashboard — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h3 class="fw-bold mb-0"><i class="fa-solid fa-gauge-high text-primary me-2"></i>Railway Operations Control Center</h3>
+      <small class="text-muted">Live Network Telemetry &bull; T-8h Departure Radar &bull; Strictly Isolated Admin Console</small>
+    </div>
+    <form method="POST" action="{{ url_for('admin.auto_chart') }}">
+      <button type="submit" class="btn btn-saffron">
+        <i class="fa-solid fa-bolt me-1"></i>Run T-8h Auto-Chart Scan
+      </button>
+    </form>
+  </div>
+
+  <!-- KPI Row -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-3 col-6">
+      <div class="kpi-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small fw-semibold text-muted">Active Revenue</span>
+          <span class="kpi-icon bg-primary-subtle text-primary"><i class="fa-solid fa-indian-rupee-sign"></i></span>
+        </div>
+        <div class="fs-4 fw-bold">₹{{ "{:,.2f}".format(total_revenue) }}</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="kpi-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small fw-semibold text-muted">CNF / RAC / WL</span>
+          <span class="kpi-icon bg-success-subtle text-success"><i class="fa-solid fa-users-line"></i></span>
+        </div>
+        <div class="fs-4 fw-bold font-mono">
+          <span class="text-success">{{ cnf_count }}</span> /
+          <span class="text-warning">{{ rac_count }}</span> /
+          <span class="text-danger">{{ wl_count }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="kpi-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small fw-semibold text-muted">Active Fleet</span>
+          <span class="kpi-icon bg-warning-subtle text-warning"><i class="fa-solid fa-train"></i></span>
+        </div>
+        <div class="fs-4 fw-bold">{{ active_trains }} Express Trains</div>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="kpi-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small fw-semibold text-muted">Stations & Users</span>
+          <span class="kpi-icon bg-info-subtle text-info"><i class="fa-solid fa-network-wired"></i></span>
+        </div>
+        <div class="fs-4 fw-bold">{{ total_stations }} / {{ total_users }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- T-8 Hours Departure Radar -->
+  <div class="rc-card p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="fw-bold mb-0"><i class="fa-solid fa-radar text-primary me-2"></i>T-8 Hours Departure & Charting Radar (Next 48h)</h5>
+      <a href="{{ url_for('admin.chart') }}" class="btn btn-sm btn-outline-primary">Full Charting Console</a>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Train</th>
+            <th>Departure Date & Time</th>
+            <th>CNF / RAC / WL</th>
+            <th>Charting Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in radar[:12] %}
+            <tr>
+              <td>
+                <span class="badge bg-primary font-mono me-1">{{ row.train.train_number }}</span>
+                <strong>{{ row.train.name }}</strong>
+              </td>
+              <td class="font-mono small">{{ row.journey_date.strftime('%d-%b-%Y') }} {{ row.departure_time }}</td>
+              <td class="font-mono small">
+                <span class="text-success fw-bold">{{ row.cnf_count }}</span> /
+                <span class="text-warning fw-bold">{{ row.rac_count }}</span> /
+                <span class="text-danger fw-bold">{{ row.wl_count }}</span>
+              </td>
+              <td>
+                {% if row.state == 'CHARTED' %}
+                  <span class="badge bg-success">CHARTED</span>
+                {% elif row.state == 'DUE_NOW' %}
+                  <span class="badge bg-warning text-dark">DUE NOW</span>
+                {% elif row.state == 'SCHEDULED' %}
+                  <span class="badge bg-info text-dark">SCHEDULED</span>
+                {% else %}
+                  <span class="badge bg-secondary">{{ row.state }}</span>
+                {% endif %}
+                <small class="text-muted ms-1">{{ row.countdown }}</small>
+              </td>
+              <td>
+                {% if row.chart_log %}
+                  <a href="{{ url_for('admin.view_chart', chart_log_id=row.chart_log.id) }}" class="btn btn-sm btn-outline-success">View Chart Slip</a>
+                {% else %}
+                  <form method="POST" action="{{ url_for('admin.chart') }}" class="d-inline">
+                    <input type="hidden" name="train_id" value="{{ row.train.id }}">
+                    <input type="hidden" name="journey_date" value="{{ row.journey_date.isoformat() }}">
+                    <button type="submit" class="btn btn-sm btn-cobalt">Chart Now</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Recent Bookings & Recent Chart Logs -->
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <div class="rc-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-bold mb-0">Recent Bookings</h6>
+          <a href="{{ url_for('admin.bookings') }}" class="small text-decoration-none">View All →</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr><th>PNR</th><th>Train</th><th>Route</th><th>Date</th><th>Fare</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              {% for b in recent_bookings %}
+                <tr>
+                  <td><a href="{{ url_for('admin.booking_detail', booking_id=b.id) }}" class="font-mono fw-bold text-decoration-none">{{ b.pnr }}</a></td>
+                  <td class="font-mono">{{ b.train.train_number }}</td>
+                  <td class="small">{{ b.from_station.code }}→{{ b.to_station.code }}</td>
+                  <td class="small">{{ b.journey_date.strftime('%d %b') }}</td>
+                  <td class="small fw-semibold">₹{{ "%.0f"|format(b.total_fare) }}</td>
+                  <td><span class="badge bg-{% if b.status == 'BOOKED' %}success{% elif b.status == 'VIKALP_SHIFTED' %}info{% else %}secondary{% endif %}">{{ b.status }}</span></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="rc-card p-4 h-100">
+        <h6 class="fw-bold mb-3">Recent Finalized Charts</h6>
+        <div class="d-flex flex-column gap-2">
+          {% for cl in recent_charts %}
+            <a href="{{ url_for('admin.view_chart', chart_log_id=cl.id) }}" class="border rounded-3 p-2 px-3 text-decoration-none text-dark bg-light d-flex justify-content-between align-items-center">
+              <div>
+                <div class="fw-bold small">{{ cl.train.train_number }} &bull; {{ cl.journey_date.strftime('%d-%b-%Y') }}</div>
+                <small class="text-muted">CNF {{ cl.cnf_count }} &bull; RAC {{ cl.rac_count }} &bull; Auto-WL {{ cl.auto_cancelled_wl_count }}</small>
+              </div>
+              <span class="badge bg-success">Slip →</span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

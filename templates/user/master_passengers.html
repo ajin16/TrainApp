@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Master Passenger List — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="rc-card p-4">
+        <h5 class="fw-bold mb-3"><i class="fa-solid fa-user-plus text-primary me-2"></i>Add Saved Traveler</h5>
+        <form method="POST" action="{{ url_for('tools.master_passengers') }}">
+          <input type="hidden" name="action" value="add">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Full Name *</label>
+            <input type="text" name="name" class="form-control" required>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Age *</label>
+              <input type="number" name="age" class="form-control" min="1" max="125" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Gender</label>
+              <select name="gender" class="form-select">
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Berth Preference</label>
+              <select name="berth_preference" class="form-select">
+                <option value="No Preference">No Preference</option>
+                <option value="Lower">Lower</option>
+                <option value="Middle">Middle</option>
+                <option value="Upper">Upper</option>
+                <option value="Side Lower">Side Lower</option>
+                <option value="Side Upper">Side Upper</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Food Preference</label>
+              <select name="food_preference" class="form-select">
+                <option value="Veg">Veg</option>
+                <option value="Non-Veg">Non-Veg</option>
+                <option value="No Preference">No Preference</option>
+              </select>
+            </div>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">ID Card Type</label>
+              <select name="id_card_type" class="form-select">
+                <option value="Aadhaar">Aadhaar</option>
+                <option value="PAN">PAN</option>
+                <option value="Passport">Passport</option>
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">ID Card Number</label>
+              <input type="text" name="id_card_number" class="form-control" placeholder="XXXX-1234">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-saffron w-100">Save to Master List</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="rc-card p-4">
+        <h5 class="fw-bold mb-3"><i class="fa-solid fa-address-book text-primary me-2"></i>Saved Travelers ({{ passengers|length }})</h5>
+        {% if passengers %}
+          <div class="d-flex flex-column gap-2">
+            {% for mp in passengers %}
+              <div class="border rounded-3 p-3 d-flex justify-content-between align-items-center bg-light">
+                <div>
+                  <div class="fw-bold">
+                    {{ mp.name }}
+                    {% if mp.is_senior_citizen %}
+                      <span class="badge bg-warning text-dark ms-1">Senior Citizen (60+)</span>
+                    {% endif %}
+                  </div>
+                  <div class="small text-muted">
+                    Age {{ mp.age }} &bull; {{ mp.gender }} &bull; Berth: {{ mp.berth_preference }}
+                    {% if mp.id_card_type %} &bull; {{ mp.id_card_type }} ({{ mp.id_card_number or 'Verified' }}){% endif %}
+                  </div>
+                </div>
+                <form method="POST" action="{{ url_for('tools.master_passengers') }}">
+                  <input type="hidden" name="action" value="delete">
+                  <input type="hidden" name="mp_id" value="{{ mp.id }}">
+                  <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fa-solid fa-trash"></i></button>
+                </form>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted mb-0">No saved passengers yet. Add travelers for 1-tap Tatkal autofill.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

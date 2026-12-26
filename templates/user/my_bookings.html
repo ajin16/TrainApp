@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}My Bookings — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+      <h4 class="fw-bold mb-0"><i class="fa-solid fa-receipt text-primary me-2"></i>My Booked Tickets</h4>
+      <small class="text-muted">Active view reflects the 5-day transaction retention window.</small>
+    </div>
+    <ul class="nav nav-pills">
+      <li class="nav-item">
+        <a class="nav-link {% if tab == 'recent' %}active{% endif %}" href="{{ url_for('user.my_bookings', tab='recent') }}">Recent (5 Days)</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {% if tab == 'archived' %}active{% endif %}" href="{{ url_for('user.my_bookings', tab='archived') }}">Archived</a>
+      </li>
+      <li class="nav-item">
+        <a class="nav-link {% if tab == 'all' %}active{% endif %}" href="{{ url_for('user.my_bookings', tab='all') }}">All History</a>
+      </li>
+    </ul>
+  </div>
+
+  {% if bookings %}
+    <div class="d-flex flex-column gap-3">
+      {% for b in bookings %}
+        <div class="rc-card p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div>
+              <span class="badge bg-primary font-mono me-2">PNR: {{ b.pnr }}</span>
+              <span class="fw-bold">{{ b.train.train_number }} {{ b.train.name }}</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge bg-{% if b.status == 'BOOKED' %}success{% elif b.status == 'PARTIALLY_CANCELLED' %}warning{% elif b.status == 'VIKALP_SHIFTED' %}info{% else %}danger{% endif %}">
+                {{ b.status }}
+              </span>
+              <span class="fw-bold text-primary">₹{{ "%.2f"|format(b.total_fare) }}</span>
+            </div>
+          </div>
+
+          <div class="row small text-muted mb-3">
+            <div class="col-md-6">
+              <strong>{{ b.from_station.name }} ({{ b.from_station.code }})</strong> → <strong>{{ b.to_station.name }} ({{ b.to_station.code }})</strong>
+            </div>
+            <div class="col-md-6 text-md-end">
+              Journey: <strong>{{ b.journey_date.strftime('%d-%b-%Y') }}</strong> &bull;
+              Class: {{ b.travel_class }} / {{ b.quota }} &bull;
+              Paid via: {{ b.payment_method }}
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="small">
+              {% for p in b.passengers %}
+                <span class="badge bg-light text-dark border me-1">
+                  {{ p.name }}: <strong>{{ p.current_status }}</strong>
+                  {% if p.seat_no %}({{ p.coach_no }}-{{ p.seat_no }}){% elif p.rac_wl_number %}#{{ p.rac_wl_number }}{% endif %}
+                </span>
+              {% endfor %}
+            </div>
+            <div class="d-flex gap-2">
+              <a href="{{ url_for('user.ticket', booking_id=b.id) }}" class="btn btn-sm btn-cobalt">E-Ticket (ERS)</a>
+              {% if not b.chart_prepared and b.status not in ('CANCELLED', 'VIKALP_SHIFTED') %}
+                <a href="{{ url_for('user.cancel_ticket', booking_id=b.id) }}" class="btn btn-sm btn-outline-danger">Cancel</a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="rc-card p-5 text-center">
+      <i class="fa-solid fa-ticket fs-1 text-muted mb-3"></i>
+      <h5 class="fw-bold">No Bookings in This View</h5>
+      <p class="text-muted mb-3">Book a journey across our Trivandrum, Mangalore, Bengaluru, or Chennai corridors.</p>
+      <a href="{{ url_for('user.index') }}" class="btn btn-saffron">Search Trains</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

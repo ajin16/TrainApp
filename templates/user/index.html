@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}IRCTC RailCloud — {{ t('book_ticket_heading', 'BOOK TRAIN TICKET') }}{% endblock %}
+{% block content %}
+<section class="rc-hero">
+  <svg class="rc-hero-mesh" viewBox="0 0 1440 320" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <pattern id="railGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+        <path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect width="1440" height="320" fill="url(#railGrid)" />
+    <path d="M0,240 C320,160 640,300 960,210 C1200,145 1350,190 1440,170 L1440,320 L0,320 Z" fill="rgba(255,255,255,0.12)" />
+  </svg>
+
+  <div class="container rc-hero-content">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <span class="rc-pill-badge bg-warning text-dark">
+            <i class="fa-solid fa-calendar-days"></i> {{ arp_max_days }}-Day ARP Active
+          </span>
+          <span class="rc-pill-badge bg-info text-dark">
+            <i class="fa-solid fa-bolt"></i> Tatkal Opens 10:00 AM IST
+          </span>
+          <span class="rc-pill-badge bg-light text-dark">
+            <i class="fa-solid fa-shield-heart text-success"></i> ₹10L Insurance @ ₹0.45
+          </span>
+        </div>
+        <h1 class="display-5 fw-bold mb-2">{{ t('hero_title', 'INDIAN RAILWAYS') }}</h1>
+        <p class="lead opacity-90 mb-0">{{ t('hero_subtitle', 'Fast, Seamless Online Train Ticket Reservations Across India') }}</p>
+      </div>
+      <div class="d-none d-lg-block text-end">
+        <div class="bg-white bg-opacity-10 rounded-4 p-3 border border-white border-opacity-25">
+          <div class="small text-warning fw-semibold">SOUTH EXPRESS NETWORK</div>
+          <div class="fs-5 fw-bold">Trivandrum &bull; Mangalore &bull; Bengaluru &bull; Chennai</div>
+          <div class="small opacity-75">3 Flagship Corridors &bull; 34 Stations &bull; Intermediate Halts</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <!-- Search Widget -->
+  <div class="rc-search-card p-4 p-md-4 mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <h5 class="fw-bold mb-0 text-primary">
+        <i class="fa-solid fa-ticket me-2 text-warning"></i>{{ t('book_ticket_heading', 'BOOK TRAIN TICKET') }}
+      </h5>
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('user.pnr_enquiry') }}" class="btn btn-sm btn-outline-primary rounded-pill">
+          <i class="fa-solid fa-barcode me-1"></i>{{ t('nav_pnr', 'PNR Status') }}
+        </a>
+        <a href="{{ url_for('user.chart_vacancy') }}" class="btn btn-sm btn-outline-secondary rounded-pill">
+          <i class="fa-solid fa-chair me-1"></i>{{ t('nav_chart_vacancy', 'Chart Vacancy') }}
+        </a>
+      </div>
+    </div>
+
+    <form action="{{ url_for('user.search') }}" method="GET">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-4">
+          <label for="from_station" class="form-label fw-semibold small text-uppercase text-muted">
+            {{ t('from_station_label', 'From Station') }}
+          </label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="fa-solid fa-location-arrow text-primary"></i></span>
+            <input type="text" id="from_station" name="from_station" list="stationDatalist"
+                   class="form-control form-control-lg" placeholder="e.g. Thiruvananthapuram Central (TVC)"
+                   value="Thiruvananthapuram Central (TVC)" required>
+          </div>
+        </div>
+
+        <div class="col-md-1 text-center d-none d-md-block pb-1">
+          <button type="button" id="swapStationsBtn" class="rc-swap-btn" title="Swap Stations">
+            <i class="fa-solid fa-right-left"></i>
+          </button>
+        </div>
+
+        <div class="col-md-4">
+          <label for="to_station" class="form-label fw-semibold small text-uppercase text-muted">
+            {{ t('to_station_label', 'To Station') }}
+          </label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="fa-solid fa-location-dot text-danger"></i></span>
+            <input type="text" id="to_station" name="to_station" list="stationDatalist"
+                   class="form-control form-control-lg" placeholder="e.g. Puratchi Thalaivar Dr. MGR Chennai Central (MAS)"
+                   value="Puratchi Thalaivar Dr. MGR Chennai Central (MAS)" required>
+          </div>
+        </div>
+
+        <div class="col-md-3">
+          <label for="journey_date" class="form-label fw-semibold small text-uppercase text-muted">
+            {{ t('journey_date_label', 'Date of Journey') }}
+          </label>
+          <input type="date" id="journey_date" name="journey_date"
+                 class="form-control form-control-lg"
+                 value="{{ default_date.isoformat() }}"
+                 min="{{ today.isoformat() }}" max="{{ max_date.isoformat() }}" required>
+        </div>
+
+        <div class="col-md-4">
+          <label for="quota" class="form-label fw-semibold small text-uppercase text-muted">Quota</label>
+          <select id="quota" name="quota" class="form-select">
+            <option value="GN" selected>General (GN)</option>
+            <option value="TQ">Tatkal (TQ) — Tomorrow 10:00 AM</option>
+            <option value="PT">Premium Tatkal (PT) — Dynamic</option>
+            <option value="CB">Current Booking (CB) — Post-Chart</option>
+            <option value="LD">Ladies (LD)</option>
+            <option value="SS">Senior Citizen / Lower Berth (SS)</option>
+          </select>
+        </div>
+
+        <div class="col-md-5">
+          <div class="small text-muted">
+            <i class="fa-solid fa-circle-info text-primary me-1"></i>
+            Search supports <strong>origin-to-destination</strong> and all <strong>intermediate stations</strong> (e.g. Kollam, Kochi, Thrissur, Kozhikode, Coimbatore, Salem).
+          </div>
+        </div>
+
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-saffron btn-lg w-100">
+            <i class="fa-solid fa-magnifying-glass me-2"></i>{{ t('search_trains_btn', 'SEARCH TRAINS') }}
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Quick Corridor Presets -->
+  <div class="mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="fw-bold mb-0"><i class="fa-solid fa-route text-primary me-2"></i>Active Corridor Express Fleet</h5>
+      <a href="{{ url_for('user.train_schedule') }}" class="text-decoration-none fw-semibold small">Full Timetables →</a>
+    </div>
+
+    <div class="row g-3">
+      {% for tr in trains %}
+        <div class="col-lg-4">
+          <div class="rc-card p-3 h-100 d-flex flex-column justify-content-between">
+            <div>
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="badge bg-primary font-mono fs-6">{{ tr.train_number }}</span>
+                <span class="badge bg-success-subtle text-success border border-success-subtle">{{ tr.operating_days }}</span>
+              </div>
+              <h6 class="fw-bold mb-1">{{ tr.name }}</h6>
+              <div class="small text-muted mb-2">
+                {{ tr.source_station.name }} ({{ tr.source_station.code }})
+                <i class="fa-solid fa-arrow-right mx-1 text-warning"></i>
+                {{ tr.destination_station.name }} ({{ tr.destination_station.code }})
+              </div>
+              <div class="d-flex flex-wrap gap-1 mb-3">
+                {% for cfg in tr.configs %}
+                  <span class="badge bg-light text-dark border">{{ cfg.travel_class }}</span>
+                {% endfor %}
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <a href="{{ url_for('user.search', from_station=tr.source_station.code, to_station=tr.destination_station.code, journey_date=default_date.isoformat(), quota='GN') }}"
+                 class="btn btn-sm btn-cobalt flex-grow-1">Check Seats</a>
+              <a href="{{ url_for('user.train_schedule', train_number=tr.train_number) }}"
+                 class="btn btn-sm btn-outline-secondary">Schedule</a>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Feature Highlights -->
+  <div class="row g-3 mt-2">
+    <div class="col-md-3 col-6">
+      <div class="rc-card p-3 text-center h-100">
+        <i class="fa-solid fa-wallet fs-3 text-primary mb-2"></i>
+        <h6 class="fw-bold mb-1">IRCTC e-Wallet</h6>
+        <p class="small text-muted mb-0">₹0 gateway fee & instant cancellation refunds.</p>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="rc-card p-3 text-center h-100">
+        <i class="fa-solid fa-repeat fs-3 text-warning mb-2"></i>
+        <h6 class="fw-bold mb-1">VIKALP Alternate</h6>
+        <p class="small text-muted mb-0">Zero-cost transfer of WL tickets at charting.</p>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="rc-card p-3 text-center h-100">
+        <i class="fa-solid fa-clock-rotate-left fs-3 text-success mb-2"></i>
+        <h6 class="fw-bold mb-1">T-8h Chart Radar</h6>
+        <p class="small text-muted mb-0">Automated charting & RAC/WL cascade upgrades.</p>
+      </div>
+    </div>
+    <div class="col-md-3 col-6">
+      <div class="rc-card p-3 text-center h-100">
+        <i class="fa-solid fa-language fs-3 text-info mb-2"></i>
+        <h6 class="fw-bold mb-1">12 Languages</h6>
+        <p class="small text-muted mb-0">English + 11 Indian regional UI languages.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}Book Ticket — {{ train.train_number }} — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <!-- Journey Header -->
+      <div class="rc-card p-3 p-md-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div>
+            <span class="badge bg-primary font-mono me-2">{{ train.train_number }}</span>
+            <span class="fw-bold fs-5">{{ train.name }}</span>
+          </div>
+          <span class="badge bg-info text-dark">{{ travel_class }} &bull; {{ quota }} &bull; {{ avail.display_text }}</span>
+        </div>
+        <div class="small text-muted">
+          <strong>{{ from_station.name }} ({{ from_station.code }})</strong> ({{ src_stop.departure_time }})
+          <i class="fa-solid fa-arrow-right mx-2 text-warning"></i>
+          <strong>{{ to_station.name }} ({{ to_station.code }})</strong> ({{ dst_stop.arrival_time }})
+          &bull; {{ journey_date.strftime('%d %b %Y') }} &bull; {{ distance_km }} km
+        </div>
+      </div>
+
+      <!-- Master Passenger Quick Autofill -->
+      {% if master_list %}
+        <div class="rc-card p-3 mb-4">
+          <div class="small fw-bold text-primary mb-2">
+            <i class="fa-solid fa-bolt text-warning me-1"></i>1-Tap Master Passenger List Autofill
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            {% for mp in master_list %}
+              <button type="button" class="btn btn-sm btn-outline-primary rounded-pill master-pax-chip"
+                      data-name="{{ mp.name }}" data-age="{{ mp.age }}"
+                      data-gender="{{ mp.gender }}" data-berth="{{ mp.berth_preference }}">
+                <i class="fa-solid fa-user-plus me-1"></i>{{ mp.name }} ({{ mp.age }}/{{ mp.gender[0] }})
+                {% if mp.is_senior_citizen %}<span class="badge bg-warning text-dark ms-1">Sr</span>{% endif %}
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      <form method="POST" action="{{ url_for('user.book', train_id=train.id, from_station_id=from_station.id, to_station_id=to_station.id, journey_date=journey_date.isoformat(), travel_class=travel_class, quota=quota) }}">
+        <div class="rc-card p-3 p-md-4 mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0">Passenger Details <span id="paxCountBadge" class="badge bg-secondary ms-1">1 / 6</span></h5>
+            <button type="button" id="addPassengerBtn" class="btn btn-sm btn-cobalt">
+              <i class="fa-solid fa-plus me-1"></i>Add Passenger
+            </button>
+          </div>
+
+          <div id="passengerRowsContainer"
+               data-fare-per-pax="{{ fare_info.per_passenger }}"
+               data-ins-per-pax="{{ insurance_per_pax }}">
+            <div class="passenger-row border rounded-3 p-3 mb-3 bg-light">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small text-primary">Passenger #<span class="pax-row-num">1</span></span>
+                <button type="button" class="btn btn-sm btn-outline-danger remove-pax-btn" disabled>Remove</button>
+              </div>
+              <div class="row g-2">
+                <div class="col-md-4">
+                  <label class="form-label small fw-semibold">Full Name *</label>
+                  <input type="text" name="pax_name" class="form-control" placeholder="Passenger Name" required>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label small fw-semibold">Age *</label>
+                  <input type="number" name="pax_age" class="form-control" min="1" max="125" placeholder="Age" required>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label small fw-semibold">Gender</label>
+                  <select name="pax_gender" class="form-select">
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label small fw-semibold">Berth Pref</label>
+                  <select name="pax_berth" class="form-select">
+                    <option value="No Preference">No Preference</option>
+                    <option value="Lower">Lower</option>
+                    <option value="Middle">Middle</option>
+                    <option value="Upper">Upper</option>
+                    <option value="Side Lower">Side Lower</option>
+                    <option value="Side Upper">Side Upper</option>
+                    <option value="Window">Window</option>
+                  </select>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label small fw-semibold">Seat # (Opt)</label>
+                  <input type="number" name="pax_seat_no" class="form-control" min="1" max="500"
+                         value="{{ preferred_seat_no or '' }}" placeholder="Auto">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Travel Insurance & Vikalp Options -->
+        <div class="rc-card p-3 p-md-4 mb-4">
+          <h6 class="fw-bold mb-3"><i class="fa-solid fa-shield-halved text-success me-2"></i>Optional Protections</h6>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="travel_insurance_opted" value="1" id="travel_insurance_opted" checked>
+            <label class="form-check-label fw-semibold" for="travel_insurance_opted">
+              Opt for Travel Insurance (₹10,00,000 Accidental Cover @ ₹0.45 / passenger)
+            </label>
+          </div>
+          <div id="nomineeWrapper" class="mb-3 ms-4">
+            <input type="text" name="nominee_name" class="form-control form-control-sm" style="max-width: 340px;" placeholder="Nominee Name (optional)">
+          </div>
+
+          {% if alternate_trains %}
+            <hr>
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" name="vikalp_opted" value="1" id="vikalp_opted">
+              <label class="form-check-label fw-semibold" for="vikalp_opted">
+                Opt for VIKALP Alternate Train Scheme (₹0 extra fare if Waitlisted at charting)
+              </label>
+            </div>
+            <div class="ms-4 small">
+              {% for alt in alternate_trains %}
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="alternate_train_ids" value="{{ alt.train.id }}" id="alt_{{ alt.train.id }}">
+                  <label class="form-check-label" for="alt_{{ alt.train.id }}">
+                    {{ alt.train.train_number }} — {{ alt.train.name }} (Dep {{ alt.departure_time }}, CNF Avail: {{ alt.available_cnf }})
+                  </label>
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+
+        <button type="submit" class="btn btn-saffron btn-lg w-100">
+          Proceed to Payment Checkout <i class="fa-solid fa-arrow-right ms-2"></i>
+        </button>
+      </form>
+    </div>
+
+    <!-- Fare Summary Sidebar -->
+    <div class="col-lg-4">
+      <div class="rc-card p-4 sticky-top" style="top: 84px;">
+        <h5 class="fw-bold mb-3">Fare Summary</h5>
+        <div class="d-flex justify-content-between small mb-2">
+          <span>Base Fare ({{ distance_km }} km)</span>
+          <span>₹{{ "%.2f"|format(fare_info.base_fare) }}</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-2">
+          <span>Reservation + Superfast</span>
+          <span>₹{{ "%.2f"|format(fare_info.reservation_fee + fare_info.superfast_charge) }}</span>
+        </div>
+        {% if fare_info.tatkal_charge > 0 %}
+          <div class="d-flex justify-content-between small mb-2 text-warning fw-semibold">
+            <span>Tatkal / Dynamic Surge</span>
+            <span>₹{{ "%.2f"|format(fare_info.tatkal_charge) }}</span>
+          </div>
+        {% endif %}
+        <div class="d-flex justify-content-between small mb-2">
+          <span>GST (5% AC / 0% SL)</span>
+          <span>₹{{ "%.2f"|format(fare_info.gst) }}</span>
+        </div>
+        <hr>
+        <div class="d-flex justify-content-between small mb-2">
+          <span>Passengers</span>
+          <span id="farePaxCount" class="fw-bold">1</span>
+        </div>
+        <div class="d-flex justify-content-between small mb-2">
+          <span>Travel Insurance (₹0.45/pax)</span>
+          <span id="insuranceRowDisplay">₹0.45</span>
+        </div>
+        <hr>
+        <div class="d-flex justify-content-between fs-5 fw-bold text-primary">
+          <span>Payable Total</span>
+          <span id="fareTotalDisplay">₹{{ "%.2f"|format(fare_info.per_passenger + insurance_per_pax) }}</span>
+        </div>
+        <div class="small text-muted mt-2">
+          <i class="fa-solid fa-info-circle me-1"></i> ₹0 gateway fee with e-Wallet, UPI AutoPay & UPI.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Template for Dynamic Passenger Row -->
+<template id="passengerRowTemplate">
+  <div class="passenger-row border rounded-3 p-3 mb-3 bg-light">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span class="fw-bold small text-primary">Passenger #<span class="pax-row-num">2</span></span>
+      <button type="button" class="btn btn-sm btn-outline-danger remove-pax-btn">Remove</button>
+    </div>
+    <div class="row g-2">
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Full Name *</label>
+        <input type="text" name="pax_name" class="form-control" placeholder="Passenger Name" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Age *</label>
+        <input type="number" name="pax_age" class="form-control" min="1" max="125" placeholder="Age" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Gender</label>
+        <select name="pax_gender" class="form-select">
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Berth Pref</label>
+        <select name="pax_berth" class="form-select">
+          <option value="No Preference">No Preference</option>
+          <option value="Lower">Lower</option>
+          <option value="Middle">Middle</option>
+          <option value="Upper">Upper</option>
+          <option value="Side Lower">Side Lower</option>
+          <option value="Side Upper">Side Upper</option>
+          <option value="Window">Window</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold">Seat # (Opt)</label>
+        <input type="number" name="pax_seat_no" class="form-control" min="1" max="500" placeholder="Auto">
+      </div>
+    </div>
+  </div>
+</template>
+{% endblock %}

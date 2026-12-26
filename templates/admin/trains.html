@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Fleet & Trains — IRCTC RailCloud{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="row g-4">
+    <div class="col-lg-4">
+      <div class="rc-card p-4">
+        <h5 class="fw-bold mb-3"><i class="fa-solid fa-plus-circle text-primary me-2"></i>Add Express Train</h5>
+        <form method="POST" action="{{ url_for('admin.trains') }}">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Train Number *</label>
+            <input type="text" name="train_number" class="form-control" placeholder="e.g. 16525" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Train Name *</label>
+            <input type="text" name="name" class="form-control" placeholder="Island Express" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Source Station *</label>
+            <select name="source_station_id" class="form-select" required>
+              {% for s in stations %}
+                <option value="{{ s.id }}">{{ s.name }} ({{ s.code }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold">Destination Station *</label>
+            <select name="destination_station_id" class="form-select" required>
+              {% for s in stations %}
+                <option value="{{ s.id }}">{{ s.name }} ({{ s.code }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Origin Dep</label>
+              <input type="text" name="departure_time" class="form-control" value="06:00">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Dest Arr</label>
+              <input type="text" name="arrival_time" class="form-control" value="19:30">
+            </div>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Distance (km)</label>
+              <input type="number" name="distance_km" class="form-control" value="650">
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Arr Day</label>
+              <input type="number" name="day_number" class="form-control" value="1" min="1" max="5">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Operating Days</label>
+            <input type="text" name="operating_days" class="form-control" value="Mon,Tue,Wed,Thu,Fri,Sat,Sun">
+          </div>
+          <button type="submit" class="btn btn-saffron w-100">Create Train & Default Quotas</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <div class="rc-card p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+          <h5 class="fw-bold mb-0"><i class="fa-solid fa-train text-primary me-2"></i>Registered Fleet ({{ trains|length }})</h5>
+          <form method="GET" action="{{ url_for('admin.trains') }}" class="d-flex gap-2">
+            <input type="text" name="q" class="form-control form-control-sm" value="{{ q }}" placeholder="Search number or name...">
+            <button type="submit" class="btn btn-sm btn-cobalt">Filter</button>
+          </form>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr><th>Number</th><th>Name & Corridor</th><th>Stops</th><th>Classes</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              {% for tr in trains %}
+                <tr>
+                  <td><span class="badge bg-primary font-mono">{{ tr.train_number }}</span></td>
+                  <td>
+                    <div class="fw-semibold">{{ tr.name }}</div>
+                    <small class="text-muted">{{ tr.source_station.code }} → {{ tr.destination_station.code }} &bull; {{ tr.operating_days }}</small>
+                  </td>
+                  <td>{{ tr.routes|length }}</td>
+                  <td>
+                    {% for cfg in tr.configs %}
+                      <span class="badge bg-light text-dark border">{{ cfg.travel_class }}</span>
+                    {% endfor %}
+                  </td>
+                  <td>
+                    <span class="badge bg-{% if tr.is_active %}success{% else %}secondary{% endif %}">
+                      {% if tr.is_active %}Active{% else %}Inactive{% endif %}
+                    </span>
+                  </td>
+                  <td class="text-nowrap">
+                    <a href="{{ url_for('admin.train_detail', train_id=tr.id) }}" class="btn btn-sm btn-outline-primary">Edit Route/Quotas</a>
+                    <form method="POST" action="{{ url_for('admin.toggle_train_status', train_id=tr.id) }}" class="d-inline">
+                      <button type="submit" class="btn btn-sm btn-outline-{% if tr.is_active %}warning{% else %}success{% endif %}">
+                        {% if tr.is_active %}Deactivate{% else %}Activate{% endif %}
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
