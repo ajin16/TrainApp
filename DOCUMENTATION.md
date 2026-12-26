@@ -29,7 +29,7 @@
 - **Core Booking & Cascade Engine:** Implemented station halts, distance scaling, class fare calculation, CNF/RAC/WL allocation, and cascading ticket cancellations (`RAC → CNF`, `WL → RAC`).
 - **Cloud PostgreSQL & Migration Hardening:** Migrated from local files / legacy drivers exclusively to TLS-encrypted Aiven Cloud PostgreSQL (`sslmode=require`, `psycopg2-binary`), with Alembic baseline revision (`c4e8a92b1d7f`), destructive-action guards (`SKIP_CREATE_ALL`), and idempotent `seed_if_empty()`.
 - **T-8 Hours Automated Charting & 5-Day Retention:** Transitioned automated chart preparation to `AUTO_CHART_HOURS_BEFORE = 8`, enforced 30% Tatkal quota segregation, added 5-day booking archival/purge CLI & UI controls, and enforced 5-minute (`300s`) session inactivity timeout.
-- **Train-Only Streamlining & Render Optimization (`v2.12.2`):** Removed legacy non-train modules (catering, stays, air/bus, hotels, tours, loyalty cards, Rail Madad, container manifests), redesigned `static/css/style.css` and templates, and added `render.yaml`, `build.sh`, `Procfile`, `.python-version`, `gunicorn.conf.py`, plus `APP_VERSION = '2.12.2'`.
+- **Train-Only Streamlining & Render Optimization (`v2.12.2`):** Removed legacy non-train modules (catering, stays, air/bus, hotels, tours, loyalty cards, Rail Madad, container manifests), redesigned `static/css/style.css` and templates, and added `render.yaml`, `build.sh`, `.python-version`, `gunicorn.conf.py`, plus `APP_VERSION = '2.12.2'`.
 - **PostgreSQL Corridor Dataset & `Admin` OCC Setup (`Current`):** Expanded ARP to **30 days** (`MAX_ADVANCE_BOOKING_DAYS = 30`), curated `3` flagship Express trains (`12624`, `16316`, `16603`) across `34` stations connecting **Trivandrum, Mangalore, Bengaluru, and Chennai** with intermediate stops, provisioned privileged `Admin` (`admin@123`) plus `9` passenger profiles, and prioritized `DB_*` / `DATABASE_URL` and Render Secret Files (`/etc/secrets/.env` and `/etc/secrets/.env.render`).
 
 ---
@@ -59,7 +59,7 @@
 | `templates/` | Jinja2 views under `base.html`, `auth/`, `user/` (`13` views), `admin/` (`10` views), and `errors/` (`404.html`, `500.html`). |
 | `migrations/` | Flask-Migrate/Alembic repository with clean baseline revision `c4e8a92b1d7f`. |
 | `tests/test_irctc_engine.py` | **27 automated tests** executed against an isolated PostgreSQL `trainapp_test` database. |
-| `render.yaml`, `build.sh`, `Procfile`, `.python-version`, `gunicorn.conf.py` | Render deployment blueprint, Unix LF build script, Gunicorn worker/thread config (`$PORT=10000`, `2` workers × `4` `gthread` threads). |
+| `render.yaml`, `build.sh`, `.python-version`, `gunicorn.conf.py` | Render deployment blueprint, Unix LF build script, Gunicorn worker/thread config (`$PORT=10000`, `2` workers × `4` `gthread` threads). |
 
 ---
 
@@ -644,9 +644,9 @@ In `services/cancellation_service.py`:
 
 ---
 
-## 9. Seeded Inventory & Default Credentials (Verified on Aiven PostgreSQL)
+## 9. Seeded Inventory & Default Credentials (Verified on Cloud PostgreSQL)
 
-Verified table row counts in live `defaultdb` PostgreSQL database (`pg-2682a2d2-ajin-sql.a.aivencloud.com`):
+Verified table row counts in the seeded PostgreSQL database:
 
 | Table | Count | Notes |
 | :--- | :---: | :--- |
@@ -727,7 +727,7 @@ python -m unittest discover tests -v
    1. Explicit `DB_HOST` + `DB_USER` + `DB_PASSWORD` (with `DB_PORT`, `DB_NAME` defaulting to `'defaultdb'`, and `DB_SSLMODE` defaulting to `'require'`).
    2. URL variables (`DATABASE_URL`, `POSTGRES_URL`, `POSTGRESQL_URL`, `DATABASE_URI`, `SQLALCHEMY_DATABASE_URI`), normalizing `postgres://` → `postgresql://` and enforcing `sslmode=require`.
    3. Individual `PGHOST` / `PGUSER` / `PGPASSWORD` fallback (`sqlite://` and `mysql://` URLs raise `RuntimeError`).
-4. Connection pool defaults tuned for Aiven PostgreSQL (`connection limit: 20`) and Render workers (`DB_POOL_SIZE=4`, `DB_MAX_OVERFLOW=4`, `DB_POOL_TIMEOUT=30`, `DB_POOL_RECYCLE=280`, `DB_CONNECT_TIMEOUT=10`, `pool_pre_ping=True`, `pool_use_lifo=True`).
+4. Connection pool defaults tuned for external Cloud PostgreSQL plans (`DB_POOL_SIZE=3` & `DB_MAX_OVERFLOW=2` in `render.yaml`, code defaults `4`/`4`, `DB_POOL_TIMEOUT=30`, `DB_POOL_RECYCLE=280`, `DB_CONNECT_TIMEOUT=10`, `pool_pre_ping=True`, `pool_use_lifo=True`).
 
 ### 11.2 Local Setup
 ```bash
@@ -742,7 +742,7 @@ python app.py
 
 ### 11.3 Render Production Deployment (`render.yaml` / `build.sh`)
 - **Python Version:** `3.12.8` ([.python-version](file:///c:/Users/USER/OneDrive/Documents/Antigravity%20Projects/TrainApp/.python-version))
-- **Build Command:** `chmod +x build.sh && ./build.sh` (installs dependencies, creates schema cleanly via `bootstrap_database()`, and idempotently runs `seed_data.py` with `DISABLE_AUTO_CHART=1`).
+- **Build Command:** `chmod +x build.sh && ./build.sh` (installs dependencies, creates schema, runs Alembic `upgrade`, and idempotently seeds data via `bootstrap_database()` with `DISABLE_AUTO_CHART=1` and `SKIP_STARTUP_DB_SYNC=1`).
 - **Start Command:** `gunicorn --config gunicorn.conf.py app:app` (`0.0.0.0:$PORT`, `2` workers × `4` `gthread` threads, `preload_app = False`).
 - **Health Check Path:** `/health` (HTTP `200` validating live PostgreSQL connectivity).
-- **Environment Configuration:** Upload [.env.render](file:///c:/Users/USER/OneDrive/Documents/Antigravity%20Projects/TrainApp/.env.render) via Render **Environment Variables → Add from .env** or **Secret Files** (`/etc/secrets/.env` or `/etc/secrets/.env.render`).
+- **External Database Configuration:** Set `DATABASE_URL` (with TLS/SSL query params if needed) in Render **Environment Variables** (or upload a Secret File at `/etc/secrets/.env`).

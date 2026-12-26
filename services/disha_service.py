@@ -2,7 +2,7 @@ import json
 import re
 from datetime import timedelta
 
-from models import AssistantLog, Booking, Station, Wallet, WalletTransaction, db
+from models import AssistantLog, Booking, Wallet, WalletTransaction, db
 from services.booking_service import get_ist_now, resolve_station, search_trains
 
 

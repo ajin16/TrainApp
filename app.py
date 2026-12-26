@@ -59,7 +59,8 @@ def _run_safe_schema_sync(app: Flask) -> None:
         if str(os.environ.get("SKIP_CREATE_ALL", "")).lower() not in ("1", "true", "yes"):
             inspector = inspect(db.engine)
             existing = set(inspector.get_table_names())
-            if len(existing) < 17:
+            required_tables = set(db.metadata.tables.keys())
+            if not required_tables.issubset(existing):
                 db.create_all()
 
         if not app.config.get("TESTING"):
@@ -117,8 +118,8 @@ def _start_auto_chart_daemon(app: Flask) -> None:
                     with app.app_context():
                         check_and_auto_prepare_charts(hours_before=AUTO_CHART_HOURS_BEFORE)
                         archive_or_purge_old_transactions(retention_days=5, purge=False)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    app.logger.warning("AutoChartDaemon cycle error: %s", exc)
                 time.sleep(60)
 
         t = threading.Thread(target=_loop, name="AutoChartDaemon", daemon=True)
@@ -255,25 +256,42 @@ def create_app(test_config: dict | None = None) -> Flask:
         return render_template("errors/500.html"), 500
 
     if not app.config.get("TESTING"):
-        try:
-            _run_safe_schema_sync(app)
-        except Exception:
-            pass
+        if str(os.environ.get("SKIP_STARTUP_DB_SYNC", "")).lower() not in (
+            "1",
+            "true",
+            "yes",
+        ):
+            try:
+                _run_safe_schema_sync(app)
+            except Exception as exc:
+                app.logger.warning("Startup schema sync skipped: %s", exc)
         _start_auto_chart_daemon(app)
 
     return app
 
 
 def bootstrap_database() -> None:
-    """Explicit CLI/build bootstrapper: ensure DB exists, create schema, and run idempotent seeding."""
+    """Explicit CLI/build bootstrapper: ensure DB exists, create schema, run migrations, and seed."""
+    from flask_migrate import upgrade as alembic_upgrade
+
     uri = resolve_database_uri()
     ensure_database_exists(uri)
     prev_disable = os.environ.get("DISABLE_AUTO_CHART")
+    prev_skip_sync = os.environ.get("SKIP_STARTUP_DB_SYNC")
     os.environ["DISABLE_AUTO_CHART"] = "1"
+    os.environ["SKIP_STARTUP_DB_SYNC"] = "1"
     try:
         application = create_app()
         with application.app_context():
-            db.create_all()
+            if str(os.environ.get("SKIP_CREATE_ALL", "")).lower() not in (
+                "1",
+                "true",
+                "yes",
+            ):
+                db.create_all()
+            migrations_dir = os.path.join(os.path.dirname(__file__), "migrations")
+            if os.path.isdir(migrations_dir):
+                alembic_upgrade(directory=migrations_dir)
             from seed_data import seed_if_empty
 
             seed_if_empty()
@@ -282,6 +300,10 @@ def bootstrap_database() -> None:
             os.environ.pop("DISABLE_AUTO_CHART", None)
         else:
             os.environ["DISABLE_AUTO_CHART"] = prev_disable
+        if prev_skip_sync is None:
+            os.environ.pop("SKIP_STARTUP_DB_SYNC", None)
+        else:
+            os.environ["SKIP_STARTUP_DB_SYNC"] = prev_skip_sync
 
 
 app = create_app()

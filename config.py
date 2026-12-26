@@ -119,10 +119,13 @@ def resolve_database_uri(env: dict | None = None) -> str:
         return normalize_postgres_uri(raw_uri, default_sslmode=db_sslmode)
 
     # 2. URL variables
+    explicit_sslmode = (source.get("DB_SSLMODE") or source.get("PGSSLMODE") or "").strip()
     for key in url_keys:
         val = (source.get(key) or "").strip()
         if val:
-            return normalize_postgres_uri(val)
+            return normalize_postgres_uri(
+                val, default_sslmode=explicit_sslmode or "require"
+            )
 
     # 3. PGHOST / PGUSER / PGPASSWORD fallback
     pg = _extract_pg_env(source)
@@ -148,8 +151,6 @@ def ensure_database_exists(uri: str | None = None) -> bool:
     target_uri = normalize_postgres_uri(uri) if uri else resolve_database_uri()
     parsed = urlparse(target_uri)
     target_db = parsed.path.lstrip("/") or "defaultdb"
-    query_params = dict(parse_qsl(parsed.query))
-    sslmode = query_params.get("sslmode", "require")
 
     # Try connecting directly to target DB first
     try:
@@ -179,23 +180,37 @@ def ensure_database_exists(uri: str | None = None) -> bool:
             continue
 
     # Last attempt: re-raise direct connection error for caller visibility
-    conn = psycopg2.connect(
-        host=parsed.hostname,
-        port=parsed.port or 5432,
-        user=parsed.username,
-        password=parsed.password,
-        dbname=target_db,
-        sslmode=sslmode,
-        connect_timeout=10,
-    )
+    conn = psycopg2.connect(target_uri, connect_timeout=10)
     conn.close()
     return True
 
 
+def _resolve_sslmode(source: dict | os._Environ) -> str:
+    """Resolve PostgreSQL sslmode from explicit DB_SSLMODE/PGSSLMODE or URL query string."""
+    explicit = (source.get("DB_SSLMODE") or source.get("PGSSLMODE") or "").strip()
+    if explicit:
+        return explicit
+
+    if not ((source.get("DB_HOST") or "").strip() and (source.get("DB_USER") or "").strip() and source.get("DB_PASSWORD")):
+        for key in (
+            "DATABASE_URL",
+            "POSTGRES_URL",
+            "POSTGRESQL_URL",
+            "DATABASE_URI",
+            "SQLALCHEMY_DATABASE_URI",
+        ):
+            val = (source.get(key) or "").strip()
+            if val:
+                params = dict(parse_qsl(urlparse(val).query, keep_blank_values=True))
+                if params.get("sslmode"):
+                    return params["sslmode"].strip()
+    return "require"
+
+
 def build_engine_options(env: dict | None = None) -> dict:
-    """Build SQLAlchemy pool & connection options tuned for Aiven PostgreSQL."""
+    """Build SQLAlchemy pool & connection options tuned for external Cloud PostgreSQL."""
     source = env if env is not None else os.environ
-    sslmode = (source.get("DB_SSLMODE") or "require").strip()
+    sslmode = _resolve_sslmode(source)
     return {
         "pool_size": int(source.get("DB_POOL_SIZE", 4)),
         "max_overflow": int(source.get("DB_MAX_OVERFLOW", 4)),

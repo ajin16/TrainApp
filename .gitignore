@@ -7,6 +7,12 @@ env/
 .env
 .env.local
 .env.*.local
+.env.render
+
+# Local database artifacts (prohibited in runtime)
+*.db
+*.sqlite
+*.sqlite3
 
 # Python cache
 __pycache__/

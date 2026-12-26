@@ -493,6 +493,10 @@ def seed_if_empty() -> None:
 
 
 if __name__ == "__main__":
+    import os
+
+    os.environ.setdefault("DISABLE_AUTO_CHART", "1")
+    os.environ.setdefault("SKIP_STARTUP_DB_SYNC", "1")
     from app import create_app
 
     reset_flag = "--reset" in sys.argv

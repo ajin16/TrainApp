@@ -30,17 +30,14 @@ from models import (
     Booking,
     ChartLog,
     CoachQuotaConfig,
-    InsurancePolicy,
     Language,
     MasterPassenger,
-    Passenger,
     RouteStation,
     Station,
     Train,
     User,
     VikalpSelection,
     Wallet,
-    WalletTransaction,
     db,
     utcnow_naive,
 )
@@ -105,10 +102,39 @@ class TestIRCTCEngine(unittest.TestCase):
         self.assertTrue(norm.startswith("postgresql://"))
         self.assertIn("sslmode=require", norm)
 
+        norm_verify = normalize_postgres_uri(
+            "postgres://user:pass@db.neon.tech/neondb?sslmode=verify-full&channel_binding=require"
+        )
+        self.assertTrue(norm_verify.startswith("postgresql://"))
+        self.assertIn("sslmode=verify-full", norm_verify)
+        self.assertIn("channel_binding=require", norm_verify)
+
         opts = build_engine_options({})
         self.assertTrue(opts["pool_use_lifo"])
         self.assertTrue(opts["pool_pre_ping"])
         self.assertEqual(opts["pool_size"], 4)
+        self.assertEqual(opts["connect_args"]["sslmode"], "require")
+
+        opts_url_ssl = build_engine_options(
+            {"DATABASE_URL": "postgresql://u:p@host.example.com:5432/appdb?sslmode=disable"}
+        )
+        self.assertEqual(opts_url_ssl["connect_args"]["sslmode"], "disable")
+
+        opts_env_ssl = build_engine_options(
+            {
+                "DATABASE_URL": "postgresql://u:p@host.example.com:5432/appdb",
+                "DB_SSLMODE": "verify-ca",
+            }
+        )
+        self.assertEqual(opts_env_ssl["connect_args"]["sslmode"], "verify-ca")
+
+        resolved_env_ssl = resolve_database_uri(
+            {
+                "DATABASE_URL": "postgres://u:p@host.example.com:5432/appdb",
+                "DB_SSLMODE": "verify-ca",
+            }
+        )
+        self.assertIn("sslmode=verify-ca", resolved_env_ssl)
 
         with self.assertRaises(RuntimeError):
             resolve_database_uri({"DATABASE_URL": "sqlite:///local.db"})

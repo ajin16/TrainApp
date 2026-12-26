@@ -3,6 +3,7 @@ services:
     name: irctc-railcloud
     runtime: python
     plan: free
+    autoDeploy: true
     buildCommand: chmod +x build.sh && ./build.sh
     startCommand: gunicorn --config gunicorn.conf.py app:app
     healthCheckPath: /health
@@ -13,9 +14,15 @@ services:
         value: production
       - key: DISABLE_AUTO_CHART
         value: "0"
+      - key: GUNICORN_WORKERS
+        value: "2"
+      - key: GUNICORN_THREADS
+        value: "4"
       - key: DB_POOL_SIZE
-        value: "4"
+        value: "3"
       - key: DB_MAX_OVERFLOW
-        value: "4"
+        value: "2"
       - key: SECRET_KEY
         generateValue: true
+      - key: DATABASE_URL
+        sync: false
